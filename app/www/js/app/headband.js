@@ -1,0 +1,75 @@
+// Una fascia per giocatore: Muse 2 / Muse 2016 via Bluetooth, oppure il simulatore.
+// Tiene l'ultimo pacchetto di segnali, gli eventi in coda e la calibrazione salvata per nome.
+import { MindEngine } from '../engine/engine.js';
+import { t } from '../i18n.js';
+
+export class Headband {
+  constructor(key) {
+    this.key = key;                    // prefisso per il salvataggio
+    this.engine = new MindEngine();
+    this.mind = {};
+    this.events = [];
+    this.calibrating = false;
+    this.progress = null;
+    this.note = '';
+    this.wantSim = false;
+    this.onchange = () => {};
+    this.engine.on((m) => {
+      if (m.type === 'mind') { this.mind = m.mind; this.events.push(...(m.mind.events || [])); }
+      else if (m.type === 'calibration') { this.progress = m.progress; this.onchange(); }
+      else if (m.type === '_calibrated') {
+        this.calibrating = false; this.progress = null;
+        this.engine.setCalibration(m.profile);
+        this.saveProfile(m.profile);
+        this.note = [t('Calibrazione fatta e salvata.'), ...(m.profile.notes || []).map((x) => t(x))].join(' ');
+        this.onchange();
+      } else if (m.type === '_muse') this.onchange();
+    });
+  }
+  get simulated() { return this.engine.simulated; }
+  /** collegata a qualcosa che manda dati: un Muse vero o il simulatore scelto apposta */
+  get active() { return this.wantSim ? this.simulated : !this.simulated && this.engine.museInfo().connected; }
+  get info() { return this.engine.museInfo(); }
+  status() {
+    if (this.wantSim) return t('simulatore');
+    const i = this.info;
+    if (this.simulated) return i.error ? t('non collegata: {e}', { e: i.error }) : t('non collegata');
+    return `${i.name} · ${i.model || 'Muse'} · ${t(i.status)}${i.heart ? '' : ' · ' + t('senza battito')}`;
+  }
+  async connect() {
+    this.wantSim = false;
+    try { await this.engine.connectMuse(); } catch { /* l'errore è in info.error */ }
+    this.onchange();
+  }
+  useSim(on) {
+    this.wantSim = on;
+    if (on) this.engine.useSimulator();
+    this.onchange();
+  }
+  /** segnali solo se la fascia è "attiva": niente dati del simulatore quando si aspetta un Muse vero */
+  read() {
+    const ev = this.events.splice(0);
+    if (!this.active) return { m: null, ev: [] };
+    return { m: this.mind, ev };
+  }
+  // ---------------------------------------------------------------- calibrazione per nome
+  loadProfile(name) {
+    let prof = null;
+    try { prof = JSON.parse(localStorage.getItem(`${this.key}_cal_${name}`) || 'null'); } catch { /* */ }
+    this.engine.setCalibration(prof);
+    this.profileName = name;
+    this.note = prof ? t('Calibrazione salvata di {n}.', { n: name }) : t('Consigliato: calibra prima di guidare.');
+    return prof;
+  }
+  saveProfile(prof) { try { localStorage.setItem(`${this.key}_cal_${this.profileName}`, JSON.stringify(prof)); } catch { /* */ } }
+  calibrate() {
+    if (this.calibrating) return;
+    this.calibrating = true;
+    this.engine.startCalibration(this.key);
+    this.onchange();
+  }
+  cancelCalibration() { this.engine.cancelCalibration(); this.calibrating = false; this.progress = null; this.onchange(); }
+  // ---------------------------------------------------------------- simulatore
+  sim(state) { this.engine.simMessage({ action: 'set', state }); }
+  simAction(a) { this.engine.simMessage({ action: a }); }
+}

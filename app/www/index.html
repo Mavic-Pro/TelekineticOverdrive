@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1116">
+<title>Telekinetic Overdrive</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  :root { --accent: #f87171; --accent2: #c4b5fd; --p1: #f87171; --p2: #a78bfa; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .lanes i { height: 14px; border-radius: 4px; background: var(--line); }
+  .lanes i.on { background: var(--c); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+  .chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--line); }
+  .chip.hot { background: #ef4444; } .chip.go { background: #f59e0b; color: #111; } .chip.cool { background: #38bdf8; color: #111; }
+  .laps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .laps b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .laps span { font-size: 12px; color: var(--mute); }
+</style>
+</head>
+<body>
+
+<section data-screen="home" class="home">
+  <h1 class="brand">Telekinetic <b>Overdrive</b></h1>
+  <p class="tag" data-i18n>Guida le macchinine Anki Overdrive con la mente: concentrati per accelerare, inclina la testa per cambiare corsia.</p>
+  <nav class="menu">
+    <button class="tile primary" data-go="play"><span class="ico">🏁</span><div><b data-i18n>Guida</b><span data-i18n>In pista col cervello</span></div></button>
+    <button class="tile" data-go="players"><span class="ico">🎧</span><div><b data-i18n>Giocatori e macchinine</b><span data-i18n>Collega Muse e auto, calibra</span></div></button>
+    <button class="tile" data-go="race"><span class="ico">⏱</span><div><b data-i18n>Gara</b><span data-i18n>Chi completa prima i giri</span></div></button>
+    <button class="tile" data-go="settings"><span class="ico">⚙</span><div><b data-i18n>Impostazioni</b><span data-i18n>Velocità, comandi, lingua</span></div></button>
+    <button class="tile" data-go="help"><span class="ico">?</span><div><b data-i18n>Come si gioca</b><span data-i18n>Comandi e consigli</span></div></button>
+  </nav>
+  <p class="foot"><span id="ready"></span><button class="lang" id="lang">EN</button></p>
+</section>
+
+<section data-screen="players" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Giocatori e macchinine</h2></div>
+  <div class="wrap" id="cards"></div>
+</section>
+
+<section data-screen="play" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Guida</h2></div>
+  <div class="play" id="dashes"></div>
+  <div class="stopbar"><button class="btn danger" id="stop" data-i18n>Ferma tutti</button><button class="btn ghost" id="resume" data-i18n>Riparti</button></div>
+</section>
+
+<section data-screen="race" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Gara</h2></div>
+  <div class="race">
+    <label class="row"><span data-i18n>Giri</span> <select id="laps"><option>3</option><option selected>5</option><option>10</option></select></label>
+    <p class="count" id="count">—</p>
+    <button class="btn big" id="race-go" data-i18n>Pronti, partenza, via</button>
+    <ol class="results" id="results"></ol>
+  </div>
+  <div class="play" id="race-dashes"></div>
+  <div class="stopbar"><button class="btn danger" id="stop2" data-i18n>Ferma tutti</button><button class="btn ghost" data-go="home" data-i18n>Menu</button></div>
+</section>
+
+<section data-screen="settings" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Impostazioni</h2></div>
+  <div class="form">
+    <label><span data-i18n>Velocità minima</span> <b id="min-n"></b><input type="range" id="min" min="0" max="600" step="25"><small data-i18n>In millimetri al secondo. Sotto i 250 alcune auto si fermano in curva.</small></label>
+    <label><span data-i18n>Velocità massima</span> <b id="max-n"></b><input type="range" id="max" min="300" max="1200" step="50"></label>
+    <label class="check"><input type="checkbox" id="laneInvert"> <span data-i18n>Inverti il cambio di corsia (se va dal lato sbagliato)</span></label>
+    <label class="check"><input type="checkbox" id="energy"> <span data-i18n>Il turbo consuma energia (si ricarica restando calmi)</span></label>
+    <label class="check"><input type="checkbox" id="uturn"> <span data-i18n>Inversione a U tenendo stretti i denti (sperimentale)</span></label>
+    <label class="check"><input type="checkbox" id="leds"> <span data-i18n>Luci dell'auto dal tuo stato</span></label>
+  </div>
+</section>
+
+<section data-screen="help" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Come si gioca</h2></div>
+  <div class="help">
+    <h3 data-i18n>Prima di giocare</h3>
+    <ol>
+      <li data-i18n>Monta la pista, accendi le auto (fuori dal caricatore) e chiudi l'app Overdrive.</li>
+      <li data-i18n>In "Giocatori e macchinine" collega la fascia e l'auto di ogni giocatore.</li>
+      <li data-i18n>Calibra: un minuto di relax, concentrazione e gesti. Viene salvata per nome.</li>
+    </ol>
+    <h3 data-i18n>Comandi</h3>
+    <ul>
+      <li data-i18n>Concentrazione: accelera. Calma: rallenta.</li>
+      <li data-i18n>Testa a destra o a sinistra: cambio di corsia.</li>
+      <li data-i18n>Doppio blink: turbo per due secondi (usa l'energia, che si ricarica restando calmi).</li>
+      <li data-i18n>Stringi i denti: frenata. Tenuti stretti più a lungo: inversione a U.</li>
+      <li data-i18n>Occhi chiusi: cruise control, per al massimo otto secondi.</li>
+      <li data-i18n>Battito alto per qualche secondo: l'auto slitta e perde velocità.</li>
+      <li data-i18n>Se la fascia perde il segnale, l'auto rallenta e poi si ferma da sola.</li>
+    </ul>
+    <h3 data-i18n>Consigli</h3>
+    <ul>
+      <li data-i18n>Inumidisci appena gli elettrodi e sposta i capelli da sotto la fascia.</li>
+      <li data-i18n>Il Muse 2016 funziona, ma senza battito la penalità per lo stress non c'è.</li>
+    </ul>
+  </div>
+</section>
+
+<script src="js/vendor/native.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

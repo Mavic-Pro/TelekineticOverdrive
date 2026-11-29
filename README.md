@@ -28,6 +28,10 @@ I LED della macchinina mostrano il tuo stato: rosso quando sei concentrato, blu 
 rilassato. Lampeggiano in giallo col turbo, diventano rossi fissi in frenata e pulsano in
 azzurro col cruise control.
 
+## App Android
+
+Nella cartella [`app/`](app/) c'è anche un'**app Android** con menu grafico. Tutto è dentro l'APK, senza sito e senza Python: il telefono si collega direttamente al Muse (2 o 2016) e alle macchinine, con due giocatori, calibrazione, simulatore e gara. Le istruzioni per generare l'APK sono in [`app/README.md`](app/README.md).
+
 ## Avvio rapido (simulatore)
 
 ```bash

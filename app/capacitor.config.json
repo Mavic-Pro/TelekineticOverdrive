@@ -1,0 +1,11 @@
+{
+  "appId": "it.mattiavicenzi.telekineticoverdrive",
+  "appName": "Telekinetic Overdrive",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0d1116" },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": { "scanning": "Cerco...", "cancel": "Annulla", "availableDevices": "Dispositivi vicini", "noDeviceFound": "Nessun dispositivo trovato" }
+    }
+  }
+}

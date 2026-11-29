@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Telekinetic Overdrive</string>
+    <string name="title_activity_main">Telekinetic Overdrive</string>
+    <string name="package_name">it.mattiavicenzi.telekineticoverdrive</string>
+    <string name="custom_url_scheme">it.mattiavicenzi.telekineticoverdrive</string>
+</resources>

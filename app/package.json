@@ -1,0 +1,23 @@
+{
+  "name": "telekinetic-overdrive-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android di Telekinetic Overdrive: Muse (2 o 2016) e macchinine Anki Overdrive, tutto dentro l'APK",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug",
+    "apk:release": "cap sync android && cd android && ./gradlew assembleRelease",
+    "open": "cap open android",
+    "native-bundle": "esbuild native-entry.js --bundle --format=iife --minify --outfile=www/js/vendor/native.js"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "esbuild": "^0.25.0"
+  }
+}
