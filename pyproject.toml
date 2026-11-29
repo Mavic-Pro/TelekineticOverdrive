@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telekinetic-overdrive"
+version = "0.1.0"
+description = "Guida una macchinina Anki Overdrive con la mente: Muse 2 (EEG, cuore, giroscopio) → pista, con dashboard web e report delle onde cerebrali."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
+
+[project.optional-dependencies]
+muse = ["brainflow>=5.10"]
+lsl = ["pylsl>=1.16"]
+ble = ["bleak>=0.22"]
+all = ["brainflow>=5.10", "pylsl>=1.16", "bleak>=0.22"]
+dev = ["pytest>=8", "pytest-timeout>=2.2", "httpx>=0.27"]
+
+[project.scripts]
+telekinetic = "telekinetic.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["telekinetic*"]
+
+[tool.setuptools.package-data]
+"telekinetic.web" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TelekineticOverdrive</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d2a44'/%3E%3Cpath d='M4 20 L10 20 L13 9 L17 25 L20 14 L22 20 L28 20' stroke='%23d7263d' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="bar">
+    <h1 class="brand">Telekinetic<span>Overdrive</span></h1>
+    <nav role="tablist" aria-label="Sezioni">
+      <button role="tab" data-tab="race" aria-selected="true">Gara</button>
+      <button role="tab" data-tab="cal" aria-selected="false">Calibrazione</button>
+      <button role="tab" data-tab="report" aria-selected="false">Report</button>
+      <button role="tab" data-tab="sim" aria-selected="false" id="simTabBtn" hidden>Simulatore</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="devices" aria-live="polite">
+      <span><i class="dot" id="museDot"></i><span id="museTxt">Muse</span></span>
+      <span><i class="dot" id="carDot"></i><span id="carTxt">Macchinina</span></span>
+      <span><i class="dot" id="wsDot"></i>Live</span>
+    </div>
+    <button class="estop" id="estop" title="Ferma subito tutte le macchinine (tasto Esc)">STOP</button>
+  </header>
+  <p class="message" id="message" aria-live="polite">Connessione al motore...</p>
+
+  <main>
+    <!-- =============================================================== GARA -->
+    <section id="tab-race" class="race">
+      <div class="panel trace">
+        <header>
+          <h2>La tua mente, in tempo reale</h2>
+          <div class="legend">
+            <span><i style="background:var(--focus)"></i>Focus</span>
+            <span><i style="background:var(--relax)"></i>Relax</span>
+            <span><i style="background:var(--ink);height:4px"></i>Velocità</span>
+          </div>
+        </header>
+        <canvas id="traceCanvas" aria-label="Andamento di focus, relax e velocità negli ultimi 60 secondi"></canvas>
+      </div>
+
+      <div class="panel track">
+        <h2>Pista</h2>
+        <canvas id="trackCanvas" aria-label="Posizione della macchinina sulla pista"></canvas>
+        <div class="laps">
+          <div><div class="val" id="lapNo">0</div><label>giri</label></div>
+          <div><div class="val" id="lapNow">–</div><label>giro in corso</label></div>
+          <div><div class="val" id="lapLast">–</div><label>ultimo</label></div>
+          <div><div class="val" id="lapBest">–</div><label>migliore</label></div>
+          <div><div class="val" id="ghostDelta">–</div><label>sul ghost</label></div>
+        </div>
+      </div>
+
+      <div class="panel scope">
+        <h2>Onde cerebrali</h2>
+        <canvas id="scopeCanvas" aria-label="Tracciato EEG dei quattro elettrodi"></canvas>
+        <canvas id="bandsCanvas" aria-label="Potenza per banda e per elettrodo"></canvas>
+      </div>
+
+      <div class="panel setup">
+        <h2>Nuova partita</h2>
+        <div class="row">
+          <label class="field">Giocatore
+            <input type="text" id="gameProfile" list="profileList" placeholder="Il tuo nome" autocomplete="off">
+          </label>
+          <label class="field">Modalità <select id="gameMode"></select></label>
+          <label class="field">Giri <input type="number" id="gameLaps" min="1" max="50" value="5" style="width:80px"></label>
+          <button class="primary" id="startGame">Avvia partita</button>
+          <button class="secondary" id="stopGame">Ferma</button>
+        </div>
+        <p class="mode-desc" id="modeDesc"></p>
+        <datalist id="profileList"></datalist>
+      </div>
+
+      <div class="panel log">
+        <h2>Eventi</h2>
+        <ul class="events" id="events"></ul>
+      </div>
+
+      <aside class="side">
+        <div class="panel speedo">
+          <div class="big" id="speed">0</div>
+          <div class="unit">mm/s</div>
+          <div class="state-chip" id="speedState">ferma</div>
+          <div class="meters">
+            <div class="meter focus"><label>Focus</label><div class="val" id="focusVal">–</div><div class="rail"><b id="focusBar"></b></div></div>
+            <div class="meter relax"><label>Relax</label><div class="val" id="relaxVal">–</div><div class="rail"><b id="relaxBar"></b></div></div>
+          </div>
+          <p class="hint" id="relaxParts"></p>
+        </div>
+        <div class="panel">
+          <h3>Corsia</h3>
+          <div class="lanes" id="lanes"><span></span><span></span><span></span><span></span></div>
+          <p class="hint" id="tiltTxt">Inclina la testa per cambiare corsia</p>
+          <div class="energy">
+            <h3 style="margin-top:12px">Energia turbo</h3>
+            <div class="rail"><b id="energyBar"></b></div>
+            <p class="hint" id="energyTxt">Resta calmo per ricaricarla</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Comandi</h3>
+          <ul class="cmds">
+            <li id="cmdTurbo">Turbo <small>doppio blink</small></li>
+            <li id="cmdBrake">Freno <small>stringi i denti</small></li>
+            <li id="cmdCruise">Cruise <small>chiudi gli occhi</small></li>
+            <li id="cmdStress">Stress <small>battito alto</small></li>
+            <li id="cmdSignal">Segnale <small>contatto elettrodi</small></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Corpo</h3>
+          <div class="vitals">
+            <div class="vital"><div class="val" id="hrVal">–</div><label>battito bpm</label></div>
+            <div class="vital"><div class="val" id="hrvVal">–</div><label>HRV ms</label></div>
+            <div class="vital"><div class="val" id="rollVal">–</div><label>testa °</label></div>
+          </div>
+          <div class="electrodes" id="electrodes">
+            <span>TP9</span><span>AF7</span><span>AF8</span><span>TP10</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- =============================================================== CALIBRAZIONE -->
+    <section id="tab-cal" class="cal" hidden>
+      <div class="panel cal-now" id="calNow">
+        <h2>Calibrazione</h2>
+        <p class="hint">Sei fasi brevi: impariamo come appaiono il tuo relax, la tua concentrazione, i tuoi blink,
+          la mascella serrata e l'inclinazione della testa. Indossa il Muse ben aderente dietro le orecchie.</p>
+        <div class="row">
+          <label class="field">Giocatore
+            <input type="text" id="calProfile" list="profileList" placeholder="Il tuo nome" autocomplete="off">
+          </label>
+          <button class="primary" id="startCal">Inizia la calibrazione</button>
+          <button class="secondary" id="cancelCal">Annulla</button>
+        </div>
+        <div id="calLive" hidden>
+          <p class="title" id="calTitle"></p>
+          <p class="instr" id="calInstr"></p>
+          <div class="remain" id="calRemain"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Fasi</h2>
+        <ol class="steps" id="calSteps"></ol>
+        <h2 style="margin-top:18px">Giocatori</h2>
+        <ul class="profiles" id="profiles"></ul>
+      </div>
+    </section>
+
+    <!-- =============================================================== REPORT -->
+    <section id="tab-report" hidden>
+      <div class="report-head">
+        <label class="field">Sessione <select id="sessionSel"></select></label>
+        <button class="secondary" id="reloadSessions">Aggiorna elenco</button>
+        <button class="secondary" id="exportMl">Esporta dati per ML</button>
+      </div>
+      <div id="reportBody" class="report-grid">
+        <p class="empty span-12">Nessuna sessione ancora. Fai una calibrazione o una partita: il report compare qui.</p>
+      </div>
+    </section>
+
+    <!-- =============================================================== SIMULATORE -->
+    <section id="tab-sim" class="sim" hidden>
+      <div class="panel">
+        <h2>Stato mentale simulato</h2>
+        <p class="hint">Muovi i cursori come se fossi tu col Muse in testa. L'autopilota fa tutto da solo.</p>
+        <div id="simSliders"></div>
+      </div>
+      <div class="panel">
+        <h2>Gesti</h2>
+        <div class="toggles">
+          <button class="secondary" data-sim-blink="double">Doppio blink</button>
+          <button class="secondary" data-sim-blink="single">Blink singolo</button>
+          <button class="secondary" data-sim-toggle="eyes_closed" aria-pressed="false">Occhi chiusi</button>
+          <button class="secondary" data-sim-toggle="jaw_clench" aria-pressed="false">Mascella serrata</button>
+        </div>
+        <div class="toggles" style="margin-top:12px">
+          <button class="secondary" data-sim-roll="-28">Testa a sinistra</button>
+          <button class="secondary" data-sim-roll="0">Testa dritta</button>
+          <button class="secondary" data-sim-roll="28">Testa a destra</button>
+        </div>
+        <div class="toggles" style="margin-top:12px">
+          <button class="secondary" data-sim-toggle="autopilot" aria-pressed="false">Autopilota</button>
+          <button class="secondary" id="simAutoCal" aria-pressed="true">Calibrazione automatica</button>
+        </div>
+        <p class="hint">Tastiera: B doppio blink, J mascella, E occhi, frecce ← → testa.</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="countdown" id="countdown" hidden aria-live="assertive"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
