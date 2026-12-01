@@ -3,7 +3,8 @@ import { isNative, keepAwake } from './app/native.js';
 import { t, addDict, translateDOM, lang, setLang } from './i18n.js';
 import COMMON from './app/lang-common.js';
 import EN from './lang-en.js';
-import { $, store, go, onScreen, playerCard, simPad } from './app/ui.js';
+import { $, store, go, onScreen, playerCard, simPad, Agitation } from './app/ui.js';
+import { Recorder, renderReports, renderHistory } from './app/report.js';
 import { Headband } from './app/headband.js';
 import { AnkiCar } from './engine/anki.js';
 import { MindController, DEFAULTS } from './controller.js';
@@ -23,7 +24,7 @@ const slots = [0, 1].map((i) => {
   const hb = new Headband('tod' + i);
   const car = new AnkiCar();
   const slot = {
-    i, hb, car, name: S.names[i], enabled: i === 0 || S.two, ctrl: new MindController(cfg()), paused: false, lastSpeed: null, msg: '', msgT: 0,
+    i, hb, car, name: S.names[i], enabled: i === 0 || S.two, ctrl: new MindController(cfg()), ag: new Agitation(), rec: null, paused: false, lastSpeed: null, msg: '', msgT: 0,
     robot: {
       label: t('Macchinina'),
       status: () => (car.connected ? `${car.name} · ${t('collegata')}${car.battery ? ` · ${(car.battery / 1000).toFixed(2)} V` : ''}` : t(car.status)),
@@ -33,7 +34,7 @@ const slots = [0, 1].map((i) => {
   };
   hb.loadProfile(slot.name);
   car.onchange = () => cards[i]?.render();
-  car.onlap = (lap) => { say(slot, t('Giro: {s} s', { s: lap.toFixed(2) })); onLap(slot); };
+  car.onlap = (lap) => { say(slot, t('Giro: {s} s', { s: lap.toFixed(2) })); if (!race?.done?.includes(slot)) slot.rec?.lap(lap); onLap(slot); };
   return slot;
 });
 window.__app = slots;
@@ -69,9 +70,51 @@ function dash(s) {
   return el;
 }
 function buildDashes(box) { box.innerHTML = ''; for (const s of active()) box.appendChild(dash(s)); }
+// ------------------------------------------------------------------ partite, report e storico
+const REPORT = {
+  app: 'tod', title: 'Telekinetic Overdrive', robot: 'La macchinina', timeTrend: 'Giro migliore', timeOf: (x) => x.summary.best_lap ?? null,
+  speedLabel: (v) => (v == null ? '—' : Math.round(v * 1200) + ' mm/s'),
+  events: { turbo: 'turbo', brake: 'frenate', uturn: 'inversioni a U', cruise_on: 'cruise control', stress: 'slittamenti da stress',
+    lane_left: 'corsie a sinistra', lane_right: 'corsie a destra', turbo_denied: 'turbo senza energia', signal_lost: 'perdite di segnale' },
+  colors: ['var(--p1)', 'var(--p2)'],
+  openHistory: (n) => { go('history'); renderHistory($('#history-box'), REPORT, n); },
+};
+let session = null;      // { kind: 'drive' | 'race', screen }
+function startSession(kind, screen) {
+  endSession(false);
+  session = { kind, screen };
+  for (const s of active()) {
+    s.rec = new Recorder('tod', { name: s.name, kind, mode: kind === 'race' ? `${race?.laps} giri` : '',
+      settings: { minSpeed: S.minSpeed, maxSpeed: S.maxSpeed, energy: S.energy, uturn: S.uturn },
+      device: { muse: s.hb.simulated ? 'sim' : s.hb.info.model, car: s.car.connected ? s.car.name : '' } });
+    s.ag = new Agitation();
+  }
+}
+/** chiude la partita in corso: report per ogni giocatore e, se show, schermata del report */
+function endSession(show = true) {
+  if (!session) return [];
+  const kind = session.kind; session = null;
+  const reps = [];
+  for (const s of slots) {
+    if (!s.rec) continue;
+    let result = {};
+    if (kind === 'race' && race) {
+      const pos = race.done.indexOf(s), of = race.players || active().length;
+      const tot = s.car.laps.slice(0, race.laps).reduce((a, b) => a + b, 0);
+      result = pos >= 0 ? { position: pos + 1, of, time: +tot.toFixed(3), laps: race.laps } : { position: null, of, laps: race.laps, unfinished: true };
+    }
+    const rep = s.rec.finish(result); s.rec = null;
+    if (rep) { rep.color = s.i ? 'var(--p2)' : 'var(--p1)'; reps.push(rep); }
+  }
+  if (show && reps.length) { renderReports($('#report-box'), reps, REPORT); setTimeout(() => go('report'), 0); }
+  return reps;
+}
+$('#endGame').onclick = () => endSession(true);
 onScreen((name) => {
+  if (name === 'history') renderHistory($('#history-box'), REPORT, active()[0]?.name);
+  if (session && name !== session.screen && name !== 'report') endSession(true);
   const driving = name === 'play' || name === 'race';
-  if (name === 'play') buildDashes($('#dashes'));
+  if (name === 'play') { buildDashes($('#dashes')); startSession('drive', 'play'); }
   if (name === 'race') buildDashes($('#race-dashes'));
   if (name === 'players') cards.forEach((c) => c.render());
   if (name === 'home') renderReady();
@@ -101,8 +144,9 @@ function drive(s, now, driving) {
   s.msgT = Math.max(0, s.msgT - 0.1);
   if (!driving || !s.enabled) return;
   const out = s.ctrl.update(m, ev, now);
-  for (const e of out.events) if (EVENTS[e]) say(s, t(EVENTS[e]));
+  for (const e of out.events) { if (EVENTS[e]) say(s, t(EVENTS[e])); s.rec?.ev(e); }
   const car = s.car, stop = s.paused || s.hb.calibrating || (race && !race.go);
+  if (s.rec && !(session?.kind === 'race' && (!race?.go || race.done.includes(s)))) s.rec.add(m, { speed: (stop ? 0 : out.speed) / 1200, agitation: s.ag.update(m, 0.1) });
   if (car.connected) {
     if (!stop) {
       if (out.lane) car.changeLane(car.lane + out.lane, DEFAULTS.laneSpeed, DEFAULTS.laneAccel);
@@ -144,12 +188,14 @@ function drive(s, now, driving) {
 let race = null;
 $('#race-go').onclick = async () => {
   const laps = +$('#laps').value;
-  race = { go: false, laps, done: [] };
+  if (race && !race.over && race.go) endSession(false);
+  race = { go: false, laps, done: [], players: active().length };
   $('#results').innerHTML = '';
   for (const s of slots) { s.car.resetLaps(); s.paused = false; s.ctrl = new MindController(cfg()); }
   for (let n = 3; n > 0; n--) { $('#count').textContent = n; await new Promise((r) => setTimeout(r, 900)); }
   $('#count').textContent = t('Via!');
   race.go = true; race.t0 = performance.now();
+  startSession('race', 'race');
 };
 function onLap(s) {
   if (!race?.go || race.done.includes(s)) return;
@@ -160,7 +206,7 @@ function onLap(s) {
     li.textContent = t('{n} — {t} s (miglior giro {b} s)', { n: s.name, t: tot.toFixed(2), b: s.car.best.toFixed(2) });
     $('#results').appendChild(li);
     pause(s, true);
-    if (race.done.length === active().length) $('#count').textContent = t('Fine!');
+    if (race.done.length === active().length) { $('#count').textContent = t('Fine!'); race.over = true; setTimeout(() => endSession(true), 1500); }
   }
 }
 setInterval(() => {

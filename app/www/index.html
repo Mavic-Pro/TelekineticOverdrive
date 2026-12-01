@@ -28,6 +28,7 @@
     <button class="tile primary" data-go="play"><span class="ico">🏁</span><div><b data-i18n>Guida</b><span data-i18n>In pista col cervello</span></div></button>
     <button class="tile" data-go="players"><span class="ico">🎧</span><div><b data-i18n>Giocatori e macchinine</b><span data-i18n>Collega Muse e auto, calibra</span></div></button>
     <button class="tile" data-go="race"><span class="ico">⏱</span><div><b data-i18n>Gara</b><span data-i18n>Chi completa prima i giri</span></div></button>
+    <button class="tile" data-go="history"><span class="ico">📈</span><div><b data-i18n>Storico e report</b><span data-i18n>Le partite di ogni giocatore</span></div></button>
     <button class="tile" data-go="settings"><span class="ico">⚙</span><div><b data-i18n>Impostazioni</b><span data-i18n>Velocità, comandi, lingua</span></div></button>
     <button class="tile" data-go="help"><span class="ico">?</span><div><b data-i18n>Come si gioca</b><span data-i18n>Comandi e consigli</span></div></button>
   </nav>
@@ -42,7 +43,7 @@
 <section data-screen="play" hidden>
   <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Guida</h2></div>
   <div class="play" id="dashes"></div>
-  <div class="stopbar"><button class="btn danger" id="stop" data-i18n>Ferma tutti</button><button class="btn ghost" id="resume" data-i18n>Riparti</button></div>
+  <div class="stopbar three"><button class="btn danger" id="stop" data-i18n>Ferma tutti</button><button class="btn ghost" id="resume" data-i18n>Riparti</button><button class="btn ghost" id="endGame" data-i18n>Fine e report</button></div>
 </section>
 
 <section data-screen="race" hidden>
@@ -55,6 +56,16 @@
   </div>
   <div class="play" id="race-dashes"></div>
   <div class="stopbar"><button class="btn danger" id="stop2" data-i18n>Ferma tutti</button><button class="btn ghost" data-go="home" data-i18n>Menu</button></div>
+</section>
+
+<section data-screen="report" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Menu</button><h2 data-i18n>Report della partita</h2></div>
+  <div class="report" id="report-box"></div>
+</section>
+
+<section data-screen="history" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Storico e report</h2></div>
+  <div class="report" id="history-box"></div>
 </section>
 
 <section data-screen="settings" hidden>

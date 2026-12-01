@@ -2,10 +2,12 @@
 
 L'app Android di Telekinetic Overdrive: tutto è **dentro l'APK**, senza sito web e senza server. Muse e macchinine si collegano col Bluetooth del telefono.
 
-- **Menu grafico**: Guida, Giocatori e macchinine, Gara a giri, Impostazioni, Come si gioca. Italiano e inglese (pulsante in basso).
+- **Menu grafico**: Guida, Giocatori e macchinine, Gara a giri, Storico e report, Impostazioni, Come si gioca. Italiano e inglese (pulsante in basso).
 - **Due giocatori**, ognuno con la sua fascia (Muse 2 o Muse 2016) e la sua macchinina.
 - **Calibrazione personale** di un minuto, salvata per nome.
 - **Simulatore** con pulsanti sullo schermo, per provare senza fascia.
+- **Report a fine partita** per ogni giocatore: durata, posizione e tempi, concentrazione e calma medie, tempo concentrato e serie più lunga, battito e HRV, controllo (quanto il robot ti seguiva), contatto degli elettrodi, grafico nel tempo, comandi dati con la mente, osservazioni e confronto con le partite precedenti. Si apre da solo alla fine della gara o col pulsante "Fine e report".
+- **Storico e report**: per ogni persona le partite giocate, i record, l'andamento partita per partita e tutti i report passati. Si esporta in JSON o CSV; il riepilogo di una partita si copia per mandarlo in chat.
 - Lo schermo resta acceso mentre si guida; il tasto Indietro di Android torna al menu.
 - **Sicurezza**: "Ferma tutti" sempre in basso, e stop automatico se la fascia perde il segnale.
 

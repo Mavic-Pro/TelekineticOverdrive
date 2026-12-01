@@ -36,4 +36,8 @@ export default {
   Consigli: 'Tips',
   'Inumidisci appena gli elettrodi e sposta i capelli da sotto la fascia.': 'Slightly dampen the electrodes and move your hair out from under the headband.',
   "Il Muse 2016 funziona, ma senza battito la penalità per lo stress non c'è.": 'The Muse 2016 works, but without heart rate there is no stress penalty.',
+
+  'La macchinina': 'The car', 'Giro migliore e tempo di gara': 'Best lap and race time', '{n} giri': '{n} laps',
+  turbo: 'turbo', frenate: 'brakes', 'inversioni a U': 'U-turns', 'cruise control': 'cruise control', 'slittamenti da stress': 'stress skids',
+  'corsie a sinistra': 'lanes left', 'corsie a destra': 'lanes right', 'turbo senza energia': 'turbos without energy', 'perdite di segnale': 'signal losses',
 };

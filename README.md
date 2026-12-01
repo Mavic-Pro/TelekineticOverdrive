@@ -30,7 +30,7 @@ azzurro col cruise control.
 
 ## App Android
 
-Nella cartella [`app/`](app/) c'è anche un'**app Android** con menu grafico. Tutto è dentro l'APK, senza sito e senza Python: il telefono si collega direttamente al Muse (2 o 2016) e alle macchinine, con due giocatori, calibrazione, simulatore e gara. Le istruzioni per generare l'APK sono in [`app/README.md`](app/README.md).
+Nella cartella [`app/`](app/) c'è anche un'**app Android** con menu grafico. Tutto è dentro l'APK, senza sito e senza Python: il telefono si collega direttamente al Muse (2 o 2016) e alle macchinine, con due giocatori, calibrazione, simulatore, gara, report a fine partita e storico per persona (con esportazione JSON e CSV). Le istruzioni per generare l'APK sono in [`app/README.md`](app/README.md).
 
 ## Avvio rapido (simulatore)
 
@@ -103,7 +103,14 @@ quanto sei avanti o indietro rispetto al ghost, pezzo per pezzo.
   - battito e HRV, e l'asimmetria alpha frontale;
   - la **mappa mentale della pista** (focus, relax, velocità o battito per pezzo);
   - i giri, il confronto con il ghost e alcune osservazioni scritte;
+  - il **confronto con le tue partite precedenti** (concentrazione, controllo, record battuti);
   - il pulsante **Esporta dati per ML**.
+
+  A fine partita il report si apre da solo.
+- **Storico**: scegli un giocatore e vedi partite giocate, tempo in pista, giri, record (giro
+  migliore, cronometro, zen, duelli vinti, concentrazione continua), l'andamento partita per
+  partita di focus, relax, controllo e giro migliore, e la tabella di tutte le partite con
+  il link al report e il pulsante per eliminarle. Da terminale: `telekinetic storico Mattia`.
 - **Simulatore**: cursori e pulsanti per lo stato mentale simulato. Da tastiera: `B` doppio
   blink, `J` mascella, `E` occhi, frecce per la testa.
 
@@ -115,7 +122,8 @@ Ogni sessione viene salvata in `data/sessions/<id>/` con questi file:
 - `raw.npz`: EEG, PPG, accelerometro e giroscopio grezzi;
 - `features.csv`: una riga ogni 0,25 s;
 - `events.json` e `meta.json`;
-- `report.json`.
+- `report.json`;
+- `summary.json`: il riassunto usato dallo storico.
 
 L'export ML è uno zip con:
 - `features_labeled.csv`;

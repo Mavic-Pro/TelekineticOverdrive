@@ -146,6 +146,22 @@ def build_report(session: dict, notch_hz: float = 50.0) -> dict:
         "signal_good_pct": _f(100 * np.mean([(r.get("bad_channels") or 0) < 3 for r in rows]), 1) if rows else None,
         "events": dict(Counter(e["type"] for e in events)),
     }
+    # serie più lunghe sopra 0,7 e andamento nei tre terzi della sessione
+    game_rows = [r for r in rows if r.get("phase") in (None, "game")] or rows
+    ts = [r.get("t") for r in game_rows if r.get("t") is not None]
+    dt = (ts[-1] - ts[0]) / max(1, len(ts) - 1) if len(ts) > 1 else 0.1
+    for key in ("focus", "relax"):
+        best = cur = 0.0
+        for r in game_rows:
+            v = r.get(key)
+            cur = cur + dt if v is not None and v >= 0.7 else 0.0
+            best = max(best, cur)
+        summary[f"{key}_streak_s"] = _f(best, 1)
+    n3 = len(game_rows)
+    summary["focus_thirds"] = [_f(_mean([r.get("focus") for r in game_rows[n3 * k // 3: n3 * (k + 1) // 3]])) for k in range(3)] if n3 >= 3 else None
+    sp = [r.get("speed") for r in game_rows if r.get("speed") is not None]
+    summary["speed_mean"] = _f(_mean(sp), 0)
+    summary["moving_pct"] = _f(100 * np.mean(np.array(sp) > 50), 1) if sp else None
     rep["summary"] = summary
     rep["events"] = events[-2000:]
 
@@ -270,6 +286,14 @@ def _insights(rep: dict, rows: list[dict], kind: str) -> list[str]:
             bits.append(f"{ev[key]} {label}")
     if bits:
         out.append("Comandi usati: " + ", ".join(bits) + ".")
+    if s.get("focus_high_pct") is not None and kind == "game":
+        out.append(f"Concentrazione alta (sopra 0,7) per il {s['focus_high_pct']:.0f}% del tempo; "
+                   f"la serie più lunga è durata {s.get('focus_streak_s') or 0:.0f} s.")
+    th = s.get("focus_thirds")
+    if th and all(v is not None for v in th) and max(th) - min(th) > 0.05:
+        k = th.index(max(th))
+        where = ["all'inizio", "a metà", "verso la fine"][k]
+        out.append(f"Eri più concentrato {where} della partita ({th[0]:.2f} → {th[1]:.2f} → {th[2]:.2f}).")
     if s.get("hr_min") and s.get("hr_max"):
         out.append(f"Battito tra {s['hr_min']:.0f} e {s['hr_max']:.0f} bpm (media {s['hr_mean']:.0f}).")
     if rep.get("alpha_asymmetry_mean") is not None:
@@ -277,4 +301,30 @@ def _insights(rep: dict, rows: list[dict], kind: str) -> list[str]:
         side = "destra" if a > 0 else "sinistra"
         out.append(f"Asimmetria alpha frontale media {a:+.2f} (più alpha a {side}). È un indicatore "
                    "molto discusso: prendilo come curiosità, non come diagnosi.")
+    return out
+
+
+_RECORD_TXT = {
+    "best_lap": "Nuovo record personale sul giro: {v:.2f} s (prima {b:.2f} s).",
+    "time_trial": "Nuovo record a cronometro: {v:.2f} s (prima {b:.2f} s).",
+    "focus_streak_s": "Nuovo record di concentrazione continua: {v:.0f} s (prima {b:.0f} s).",
+    "focus_mean": "La tua concentrazione media più alta di sempre: {v:.2f} (prima {b:.2f}).",
+}
+
+
+def compare_insights(cmp: dict) -> list[str]:
+    """Frasi sul confronto con le partite precedenti della stessa persona."""
+    out = []
+    n = cmp.get("games_before", 0)
+    d = cmp.get("delta", {})
+    if "focus_mean" in d and n >= 2:
+        v = d["focus_mean"]
+        word = "uguale" if abs(v) < 0.03 else ("più alta" if v > 0 else "più bassa")
+        out.append(f"Rispetto alla tua media su {n} partite la concentrazione è {word} ({v:+.2f}).")
+    if "focus_speed_corr" in d and n >= 2 and abs(d["focus_speed_corr"]) >= 0.1:
+        out.append("La macchinina ti ha seguito " + ("meglio" if d["focus_speed_corr"] > 0 else "peggio") +
+                   f" del solito (correlazione {d['focus_speed_corr']:+.2f}).")
+    for r in cmp.get("records", []):
+        if r["what"] in _RECORD_TXT and r.get("before") is not None:
+            out.append(_RECORD_TXT[r["what"]].format(v=r["value"], b=r["before"]))
     return out

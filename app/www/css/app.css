@@ -88,4 +88,39 @@ button { font: inherit; }
 .help { padding: 18px; max-width: 720px; line-height: 1.6; font-size: 16px; }
 .help h3 { margin: 18px 0 6px; }
 .help li { margin-bottom: 4px; }
+/* report e storico */
+.stopbar.three { grid-template-columns: 1fr 1fr 1fr; }
+.report { padding: 12px 16px 40px; display: grid; gap: 14px; max-width: 980px; margin: 0 auto; }
+.empty { color: var(--mute); font-size: 17px; padding: 20px 4px; }
+.rcard, .rcompare, .hhead { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--c, var(--accent)); border-radius: 16px; padding: 14px 16px; }
+.rcard header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.rcard header b { font-size: 22px; }
+.rcard header span { color: var(--mute); font-size: 14px; }
+.rcard h3, .rcompare h3, .hhead h3 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 12px; }
+.kpis div { background: #0f141a; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.kpis b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+.kpis span { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+.report canvas { width: 100%; height: 190px; display: block; }
+.report canvas.small { height: 120px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mute); font-size: 13px; margin: 6px 0 0; }
+.legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: var(--k); margin-right: 4px; vertical-align: middle; }
+.report .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.report .chip { background: #0f141a; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.laps-tbl { display: flex; flex-wrap: wrap; gap: 6px; }
+.laps-tbl span { background: #0f141a; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; color: var(--mute); }
+.laps-tbl span b { color: var(--text); font-variant-numeric: tabular-nums; }
+.laps-tbl span.best { border-color: var(--c, var(--accent)); }
+.insights { margin: 0; padding-left: 20px; line-height: 1.55; font-size: 15px; }
+.insights li { margin-bottom: 4px; }
+.rcard .btns, .hhead .btns { margin-top: 14px; }
+.rcompare table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rcompare th, .rcompare td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.rcompare td:first-child { color: var(--mute); }
+.hhead label { display: flex; gap: 10px; align-items: center; font-size: 16px; }
+.hhead select { background: #0f141a; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 17px; }
+.hlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hlist button { width: 100%; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 3px; cursor: pointer; }
+.hlist button span { color: var(--mute); font-size: 14px; }
+.hlist button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .bar-i i { transition: none; } }

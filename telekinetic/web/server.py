@@ -138,6 +138,17 @@ def create_app(engine: Engine, manage_lifecycle: bool = True) -> FastAPI:
     async def sessions():
         return engine.sessions()
 
+    @app.get("/api/history/{name}")
+    async def history(name: str):
+        return engine.history(name)
+
+    @app.delete("/api/sessions/{sid}")
+    async def delete_session(sid: str):
+        try:
+            return {"deleted": engine.delete_session(sid)}
+        except FileNotFoundError as exc:
+            err(exc, 404)
+
     @app.get("/api/sessions/{sid}/report")
     async def report(sid: str):
         try:

@@ -7,6 +7,7 @@ Esempi::
     telekinetic run --muse brainflow --car sim  # Muse vero, pista simulata
     telekinetic scan                            # cerca le macchinine Anki
     telekinetic report data/sessions/<id>       # rigenera il report di una sessione
+    telekinetic storico Mattia                  # storico e record di una persona
 """
 
 from __future__ import annotations
@@ -90,6 +91,29 @@ def cmd_report(args) -> None:
         print(" -", line)
 
 
+def cmd_history(args) -> None:
+    from .storage.history import person_history
+    data = Path(args.data or "data")
+    h = person_history(data, args.name)
+    st = h["stats"]
+    if not st["games"]:
+        print(f"Nessuna partita di {args.name} in {data / 'sessions'}.")
+        return
+    f = lambda v, d=2: "–" if v is None else f"{v:.{d}f}"
+    print(f"Storico di {args.name}: {st['games']} partite, {st['time_s'] / 60:.1f} minuti in pista, {st['laps']} giri")
+    print(f"  focus medio {f(st['focus_mean'])} · record {f(st['best_focus_mean'])} · focus continuo record {f(st['best_focus_streak_s'], 0)} s")
+    print(f"  giro migliore {f(st['best_lap'])} s · miglior cronometro {f(st['best_time_trial'])} s · controllo medio {f(st['control'])}")
+    trends = {k: v for k, v in h["trends"].items() if v}
+    if trends:
+        print("  ultime 5 partite: " + ", ".join(f"{k} {v}" for k, v in trends.items()))
+    print()
+    print(f"  {'quando':16}  {'modalità':12} {'durata':>7} {'giri':>4} {'giro':>7} {'focus':>6} {'relax':>6} {'ctrl':>5}")
+    for x in h["sessions"][-args.last:]:
+        print(f"  {(x.get('started') or '')[:16].replace('T', ' '):16}  {(x.get('mode_title') or '')[:12]:12} "
+              f"{f(x.get('duration_s'), 0):>6}s {x.get('laps') or 0:>4} {f(x.get('best_lap')):>7} {f(x.get('focus_mean')):>6} "
+              f"{f(x.get('relax_mean')):>6} {f(x.get('focus_speed_corr')):>5}")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="telekinetic", description="Guida una Anki Overdrive con la mente.")
@@ -111,6 +135,11 @@ def main(argv: list[str] | None = None) -> None:
     rp = sub.add_parser("report", help="rigenera il report di una sessione")
     rp.add_argument("session")
     rp.set_defaults(func=cmd_report)
+    hp = sub.add_parser("storico", help="mostra lo storico delle partite di una persona")
+    hp.add_argument("name")
+    hp.add_argument("--data", help="cartella dei dati (predefinita: data)")
+    hp.add_argument("--last", type=int, default=20, help="quante partite elencare")
+    hp.set_defaults(func=cmd_history)
     args = p.parse_args(argv)
     if not getattr(args, "func", None):
         args = p.parse_args(["run", "--sim"] + (argv or sys.argv[1:]))

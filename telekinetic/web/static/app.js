@@ -297,10 +297,15 @@ function onSnapshot() {
   else cd.hidden = true;
   if (prevState === "calibrating" && s.state !== "calibrating") loadProfiles();
   prevState = s.state;
+  const firstSnap = !seenSnap; seenSnap = true;
   if (s.last_report && s.last_report !== lastReport) {
-    const first = lastReport === null;
+    const first = firstSnap;
     lastReport = s.last_report;
-    if (!first) loadSessions(s.last_report);
+    if (!first) {
+      // partita finita: il report si apre da solo
+      if (s.state === "finished" || s.state === "ready") { showTab("report"); }
+      loadSessions(s.last_report);
+    }
   }
   if (!$("tab-race").hidden) renderRace();
   if (!$("tab-cal").hidden) renderCal();
@@ -500,13 +505,13 @@ function renderReport() {
   if (isGame) { setupTrackSel(); drawLaps(); drawGhost(); } else drawPhases();
 }
 
-function timeAxis(ctx, t, x0, w, y) {
+function timeAxis(ctx, t, x0, w, y, label) {
   if (!t.length) return;
   const t0 = t[0], t1 = t[t.length - 1];
   ctx.fillStyle = C.ink2; ctx.font = "11px Barlow, sans-serif"; ctx.textAlign = "center";
   for (let i = 0; i <= 6; i++) {
     const tv = t0 + ((t1 - t0) * i) / 6;
-    ctx.fillText(`${Math.round(tv)} s`, x0 + (w * i) / 6, y);
+    ctx.fillText(label ? label(tv) : `${Math.round(tv)} s`, x0 + (w * i) / 6, y);
   }
 }
 
@@ -547,7 +552,7 @@ function lineChart(canvas, t, series, opts = {}) {
       ctx.beginPath(); ctx.moveTo(ex + 0.5, padT + ph - 10); ctx.lineTo(ex + 0.5, padT + ph); ctx.stroke();
     });
   }
-  timeAxis(ctx, t, padL, pw, h - 4);
+  timeAxis(ctx, t, padL, pw, h - 4, opts.xLabel);
   return { ctx, w, h };
 }
 
@@ -752,10 +757,77 @@ function drawPhases() {
 }
 
 /* ================================================================ interfaccia */
+// ================================================================ STORICO PER PERSONA
+let personHist = null;
+let seenSnap = false;   // il primo stato ricevuto non apre il report
+const TREND = { su: "in crescita", "giù": "in calo", stabile: "stabile" };
+async function loadHistory() {
+  try {
+    const people = (await api("/api/profiles")).filter((p) => p.sessions > 0 || p.calibrated);
+    const sel = $("historySel");
+    const want = sel.value || store.get("tko_history", "") || $("gameProfile").value;
+    sel.innerHTML = people.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    if (!people.length) { $("historyBody").innerHTML = `<p class="empty span-12">Nessun giocatore ancora. Gioca una partita col tuo nome: lo storico compare qui.</p>`; return; }
+    sel.value = people.some((p) => p.name === want) ? want : people[0].name;
+    personHist = await api(`/api/history/${encodeURIComponent(sel.value)}`);
+    personHist.records = people.find((p) => p.name === sel.value)?.records || {};
+    renderHistory();
+  } catch (e) { say(e.message); }
+}
+
+function renderHistory() {
+  const h = personHist, st = h.stats, ss = h.sessions;
+  if (!ss.length) { $("historyBody").innerHTML = `<p class="empty span-12">${esc(h.name)} non ha ancora partite registrate.</p>`; return; }
+  const items = [[st.games, "partite"], [dur(st.time_s), "tempo in pista"], [st.laps, "giri"],
+    [fmt(st.focus_mean), "focus medio"], [fmt(st.best_focus_mean), "miglior focus medio"],
+    [st.best_focus_streak_s != null ? fmt(st.best_focus_streak_s, 0) + " s" : "–", "focus continuo record"],
+    [st.best_lap ? fmt(st.best_lap) + " s" : "–", "giro migliore"],
+    [st.best_time_trial ? fmt(st.best_time_trial) + " s" : "–", "miglior cronometro"],
+    [st.best_zen ? fmt(st.best_zen, 0) + "%" : "–", "miglior zen"],
+    [st.duels ? `${st.duel_wins}/${st.duels}` : "–", "duelli vinti"],
+    [fmt(st.control), "controllo medio"], [st.signal_good_pct != null ? fmt(st.signal_good_pct, 0) + "%" : "–", "contatto buono"]];
+  const tr = Object.entries(h.trends).filter(([, v]) => v).map(([k, v]) => `${{ focus_mean: "focus", relax_mean: "relax", best_lap: "giro migliore", focus_speed_corr: "controllo" }[k]}: ${TREND[v]}`);
+  const modes = Object.entries(st.by_mode).map(([k, v]) => `${esc(k)} ${v}`).join(" · ");
+  const shown = items.filter(([v]) => v !== "–" && v !== null && v !== undefined);
+  $("historyBody").innerHTML = `
+    <div class="panel span-12"><div class="score">${shown.map(([v, l]) => `<div><div class="val">${esc(v)}</div><label>${esc(l)}</label></div>`).join("")}</div>
+      <p class="hint" style="margin-top:12px">${modes}${st.first ? ` · dal ${esc(st.first.slice(0, 10))}` : ""}</p>
+      ${tr.length ? `<p class="hint">Ultime 5 partite rispetto alle precedenti: ${esc(tr.join(", "))}.</p>` : ""}</div>
+    <div class="panel span-6"><h2>Focus e relax, partita per partita</h2><canvas id="hTrend" style="height:200px"></canvas>
+      <div class="legend"><span><i style="background:${C.focus}"></i>focus medio</span><span><i style="background:${C.relax}"></i>relax medio</span><span><i style="background:${C.ink2}"></i>controllo</span></div></div>
+    <div class="panel span-6"><h2>Giro migliore, partita per partita</h2><canvas id="hLaps" style="height:200px"></canvas>
+      <p class="hint">Più in basso è meglio.</p></div>
+    <div class="panel span-12"><h2>Partite</h2>
+      <table><thead><tr><th>Quando</th><th>Modalità</th><th>Durata</th><th>Giri</th><th>Giro migliore</th><th>Focus</th><th>Relax</th><th>Battito</th><th>Controllo</th><th>Contatto</th><th></th></tr></thead>
+      <tbody>${[...ss].reverse().map((x) => `<tr>
+        <td>${esc((x.started || "").replace("T", " ").slice(0, 16))}</td><td>${esc(x.mode_title || x.mode || "")}${x.simulated ? " (sim)" : ""}</td>
+        <td>${dur(x.duration_s)}</td><td>${x.laps ?? "–"}</td><td>${x.best_lap ? fmt(x.best_lap) + " s" : "–"}</td>
+        <td>${fmt(x.focus_mean)}</td><td>${fmt(x.relax_mean)}</td><td>${x.hr_mean ? fmt(x.hr_mean, 0) : "–"}</td>
+        <td>${x.focus_speed_corr != null ? fmt(x.focus_speed_corr) : "–"}</td><td>${x.signal_good_pct != null ? fmt(x.signal_good_pct, 0) + "%" : "–"}</td>
+        <td><button class="secondary small" data-open="${esc(x.id)}">Report</button> <button class="secondary small" data-del="${esc(x.id)}">Elimina</button></td></tr>`).join("")}</tbody></table></div>`;
+  const n = ss.map((_, i) => i + 1);
+  lineChart($("hTrend"), n, [
+    { data: ss.map((x) => x.focus_mean), color: C.focus, min: 0, max: 1, dec: 1 },
+    { data: ss.map((x) => x.relax_mean), color: C.relax, min: 0, max: 1 },
+    { data: ss.map((x) => x.focus_speed_corr), color: C.ink2, min: 0, max: 1, width: 1 },
+  ], { xLabel: (v) => (Math.abs(v - Math.round(v)) < 0.02 ? "#" + Math.round(v) : "") });
+  const laps = ss.map((x) => x.best_lap ?? null), [lo, hi] = range(laps, 0.3);
+  lineChart($("hLaps"), n, [{ data: laps, color: C.ok, min: Math.max(0, lo), max: hi, dec: 1 }], { xLabel: (v) => (Math.abs(v - Math.round(v)) < 0.02 ? "#" + Math.round(v) : "") });
+  $("historyBody").querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", async () => {
+    showTab("report"); await loadSessions(b.dataset.open); await loadReport(b.dataset.open);
+  }));
+  $("historyBody").querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("Eliminare questa partita e i suoi dati registrati?")) return;
+    try { await api(`/api/sessions/${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); loadHistory(); } catch (e) { say(e.message); }
+  }));
+}
+const dur = (s) => (s == null ? "–" : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
+
 function showTab(name) {
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
-  ["race", "cal", "report", "sim"].forEach((t) => ($(`tab-${t}`).hidden = t !== name));
+  ["race", "cal", "report", "history", "sim"].forEach((t) => ($(`tab-${t}`).hidden = t !== name));
   if (name === "report") loadSessions($("sessionSel").value || lastReport);
+  if (name === "history") loadHistory();
   if (name === "cal") loadProfiles();
   if (snap) onSnapshot();
 }
@@ -790,6 +862,8 @@ async function init() {
   });
   $("cancelCal").addEventListener("click", () => api("/api/calibration/cancel", { body: {} }).catch((e) => say(e.message)));
   $("sessionSel").addEventListener("change", () => loadReport($("sessionSel").value));
+  $("historySel").addEventListener("change", () => { store.set("tko_history", $("historySel").value); loadHistory(); });
+  $("reloadHistory").addEventListener("click", () => loadHistory());
   $("reloadSessions").addEventListener("click", () => loadSessions($("sessionSel").value));
   $("exportMl").addEventListener("click", () => {
     const id = $("sessionSel").value;
@@ -808,7 +882,11 @@ async function init() {
   });
   buildSim();
   loadProfiles();
-  window.addEventListener("resize", () => { if (snap) onSnapshot(); if (report && !$("tab-report").hidden) renderReport(); });
+  window.addEventListener("resize", () => {
+    if (snap) onSnapshot();
+    if (report && !$("tab-report").hidden) renderReport();
+    if (personHist && !$("tab-history").hidden) renderHistory();
+  });
   connectWs();
 }
 

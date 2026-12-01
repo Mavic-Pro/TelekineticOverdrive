@@ -265,3 +265,7 @@ input[type="range"] { width: 100%; accent-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+button.small { padding: 4px 10px; font-size: 13px; }
+#tab-history table td { white-space: nowrap; }
+#tab-history .panel.span-12:last-child { overflow-x: auto; }

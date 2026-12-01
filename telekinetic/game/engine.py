@@ -16,6 +16,8 @@ from ..car import Car, SimTrack, TrackTracker, create_car
 from ..car import protocol as P
 from ..muse import EEG_CHANNELS, SimulatedMuse, create_source
 from ..report import build_report
+from ..report.report import compare_insights
+from ..storage.history import compare, make_summary, person_history, person_sessions, write_summary
 from ..signal import CalibrationSession, FeatureExtractor, Features
 from ..signal.dsp import BAND_NAMES
 from ..storage import Ghost, ProfileStore, SessionRecorder, layout_key, load_session
@@ -420,7 +422,18 @@ class Engine:
     def _save_report(self, sdir: Path) -> None:
         try:
             rep = build_report(load_session(sdir), self.cfg.muse.notch_hz)
+            summ = make_summary(rep)
+            who = summ.get("profile")
+            if rep.get("kind") == "game" and who:
+                # confronto con le partite precedenti della stessa persona
+                prev = [x for x in person_sessions(self.cfg.data_path, who)
+                        if x["id"] != Path(sdir).name and (x.get("started") or "") <= (summ.get("started") or "")]
+                cmp = compare(prev, summ)
+                if cmp:
+                    rep["compare"] = cmp
+                    rep["insights"] += compare_insights(cmp)
             (Path(sdir) / "report.json").write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+            write_summary(sdir, rep)
             self.last_report_id = Path(sdir).name
         except Exception as exc:  # pragma: no cover
             log.exception("report: %s", exc)
@@ -582,6 +595,22 @@ class Engine:
                             "started": m.get("started"), "duration_s": m.get("duration_s"),
                             "score": m.get("score"), "has_report": (d / "report.json").exists()})
         return out
+
+    def history(self, name: str) -> dict:
+        return person_history(self.cfg.data_path, name)
+
+    def delete_session(self, sid: str) -> bool:
+        import shutil
+        d = self.session_dir(sid)
+        if self.recorder and self.recorder.id == sid:
+            return False
+        shutil.rmtree(d)
+        for prof in self.profiles.list():
+            p = self.profiles.get(prof["slug"])
+            if p and sid in p.sessions:
+                p.sessions.remove(sid)
+                self.profiles.save(p)
+        return True
 
     def session_dir(self, sid: str) -> Path:
         d = (self.cfg.data_path / "sessions" / sid).resolve()

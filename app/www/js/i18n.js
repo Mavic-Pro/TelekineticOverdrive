@@ -22,8 +22,10 @@ function compile(d) {
     if (!k.includes('{')) continue;
     const names = [];
     const rx = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{(\w+)\\?\}/g, (m, n) => { names.push(n); return '(.+?)'; });
-    if (names.length) patterns.push({ re: new RegExp('^' + rx + '$', 's'), names, v });
+    if (names.length) patterns.push({ re: new RegExp('^' + rx + '$', 's'), names, v, lit: k.replace(/\{\w+\}/g, '').length });
   }
+  // vince il modello più specifico (più testo fisso)
+  patterns.sort((x, y) => y.lit - x.lit);
 }
 
 function lookup(s) {

@@ -79,3 +79,34 @@ def test_api_endpoints(tmp_path):
         assert client.post("/api/game/start", json={"mode": "nope"}).status_code == 400
         assert client.get("/api/sessions/../../etc/report").status_code == 404
         assert client.get("/").status_code == 200
+
+
+@pytest.mark.timeout(180)
+def test_history_per_person(tmp_path):
+    async def scenario():
+        e = Engine(quick_cfg(tmp_path))
+        await e.start()
+        await asyncio.sleep(1.5)
+        e.muse.set_state(focus=0.8, relax=0.2)
+        for _ in range(2):
+            await e.start_game("time_trial", 1, "Anna")
+            await wait_for(lambda: e.state == "finished", 60)
+        await e.start_game("free", 1, "Bruno")
+        await asyncio.sleep(4)
+        await e.stop_game()
+        await e.shutdown()
+        return e
+
+    e = asyncio.run(scenario())
+    h = e.history("Anna")
+    assert h["stats"]["games"] == 2 and len(h["sessions"]) == 2
+    assert h["stats"]["best_lap"] and h["stats"]["focus_mean"] is not None
+    assert e.history("Bruno")["stats"]["games"] == 1
+    last = h["sessions"][-1]["id"]
+    rep = json.loads((e.session_dir(last) / "report.json").read_text())
+    assert rep["compare"]["games_before"] == 1 and "focus_mean" in rep["compare"]["delta"]
+    assert rep["summary"]["focus_streak_s"] is not None
+    with TestClient(create_app(e, manage_lifecycle=False)) as client:
+        assert client.get("/api/history/Anna").json()["stats"]["games"] == 2
+        assert client.delete(f"/api/sessions/{last}").json()["deleted"]
+        assert client.get("/api/history/Anna").json()["stats"]["games"] == 1
