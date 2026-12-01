@@ -90,3 +90,57 @@ export async function keepAwake(on) {
     else if (!on && lock) { await lock.release(); lock = null; }
   } catch { /* non indispensabile */ }
 }
+
+/**
+ * Salva un file e apre il menu "Condividi" di Android (WhatsApp, Drive, email...).
+ * data: stringa (testo) oppure Blob (immagine, PDF). Nel browser lo scarica.
+ */
+export async function shareFile(name, data, type = 'application/octet-stream', title = name) {
+  if (isNative) {
+    const isText = typeof data === 'string';
+    const payload = isText ? data : await blobToBase64(data);
+    const res = await N.Filesystem.writeFile({ path: name, data: payload, directory: N.Directory.Cache, ...(isText ? { encoding: N.Encoding.UTF8 } : {}) });
+    await N.Share.share({ title, files: [res.uri] });
+    return true;
+  }
+  const blob = typeof data === 'string' ? new Blob([data], { type }) : data;
+  const file = typeof File === 'function' ? new File([blob], name, { type }) : null;
+  try { if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return true; } } catch { /* annullata */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
+}
+function blobToBase64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+}
+
+/** sceglie un file dal telefono (per il ripristino del backup) e ne restituisce il testo */
+export function pickTextFile(accept = '.json,application/json') {
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = accept; inp.style.display = 'none';
+    inp.onchange = async () => { const f = inp.files?.[0]; resolve(f ? await f.text() : null); inp.remove(); };
+    document.body.appendChild(inp); inp.click();
+  });
+}
+
+// ---------------------------------------------------------------- telecronaca vocale
+let lastSaid = '', lastSaidT = 0;
+export const voice = {
+  on: false, lang: 'it-IT',
+  say(text, { force = false } = {}) {
+    if (!this.on || !text) return;
+    const now = performance.now();
+    if (!force && text === lastSaid && now - lastSaidT < 4000) return;   // niente ripetizioni a raffica
+    lastSaid = text; lastSaidT = now;
+    try {
+      if (isNative && N.TextToSpeech) { N.TextToSpeech.speak({ text, lang: this.lang, rate: 1.05, category: 'ambient' }).catch(() => {}); return; }
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(text); u.lang = this.lang; u.rate = 1.05;
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      }
+    } catch { /* la voce non è indispensabile */ }
+  },
+};

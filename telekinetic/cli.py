@@ -8,6 +8,7 @@ Esempi::
     telekinetic scan                            # cerca le macchinine Anki
     telekinetic report data/sessions/<id>       # rigenera il report di una sessione
     telekinetic storico Mattia                  # storico e record di una persona
+    telekinetic backup / telekinetic ripristina file.zip
 """
 
 from __future__ import annotations
@@ -114,6 +115,19 @@ def cmd_history(args) -> None:
               f"{f(x.get('relax_mean')):>6} {f(x.get('focus_speed_corr')):>5}")
 
 
+def cmd_backup(args) -> None:
+    from datetime import date
+    from .storage.backup import make_backup, restore_backup
+    data = Path(args.data or "data")
+    if args.cmd == "backup":
+        dest = Path(args.file or f"telekinetic-backup-{date.today()}.zip")
+        make_backup(data, dest)
+        print(f"Backup di {data} salvato in {dest}")
+    else:
+        r = restore_backup(data, Path(args.file))
+        print(f"Ripristinate {r['sessions']} sessioni e {r['profiles']} profili in {data}.")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="telekinetic", description="Guida una Anki Overdrive con la mente.")
@@ -140,6 +154,14 @@ def main(argv: list[str] | None = None) -> None:
     hp.add_argument("--data", help="cartella dei dati (predefinita: data)")
     hp.add_argument("--last", type=int, default=20, help="quante partite elencare")
     hp.set_defaults(func=cmd_history)
+    bp = sub.add_parser("backup", help="zip con profili, calibrazioni, record e sessioni")
+    bp.add_argument("file", nargs="?")
+    bp.add_argument("--data", help="cartella dei dati (predefinita: data)")
+    bp.set_defaults(func=cmd_backup)
+    rp2 = sub.add_parser("ripristina", help="ripristina un backup (le sessioni si aggiungono, senza doppioni)")
+    rp2.add_argument("file")
+    rp2.add_argument("--data", help="cartella dei dati (predefinita: data)")
+    rp2.set_defaults(func=cmd_backup)
     args = p.parse_args(argv)
     if not getattr(args, "func", None):
         args = p.parse_args(["run", "--sim"] + (argv or sys.argv[1:]))

@@ -38,6 +38,7 @@ class Profile:
     records: dict = field(default_factory=dict)   # modalità -> miglior punteggio
     ghosts: dict = field(default_factory=dict)    # firma pista -> Ghost (dict)
     sessions: list = field(default_factory=list)
+    level: int = 1                                # allenamento progressivo (1-10)
 
     @property
     def calibration_profile(self) -> CalibrationProfile | None:

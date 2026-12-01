@@ -110,3 +110,41 @@ def test_history_per_person(tmp_path):
         assert client.get("/api/history/Anna").json()["stats"]["games"] == 2
         assert client.delete(f"/api/sessions/{last}").json()["deleted"]
         assert client.get("/api/history/Anna").json()["stats"]["games"] == 1
+
+
+@pytest.mark.timeout(240)
+def test_quick_calibration_levels_leaderboard_backup(tmp_path):
+    from telekinetic.storage.backup import make_backup, restore_backup
+
+    async def scenario():
+        cfg = quick_cfg(tmp_path)
+        cfg.game.progressive = True
+        e = Engine(cfg)
+        await e.start()
+        await asyncio.sleep(1.5)
+        await e.start_calibration("Anna")
+        await wait_for(lambda: e.state == "ready", 60)
+        full = dict(e.profile.calibration)
+        r = await e.start_calibration("Anna", quick=True)
+        assert r["quick"] and [p["key"] for p in r["phases"]] == ["relax", "focus"]
+        await wait_for(lambda: e.state == "ready", 30)
+        assert e.profile.calibration["quick_at"] and e.profile.calibration["blink_amp"] == full["blink_amp"]
+        e.muse.set_state(focus=0.8, relax=0.2)
+        await e.start_game("time_trial", 1, "Anna")
+        assert e.controller.cfg.control.max_speed <= 490 + 1
+        await wait_for(lambda: e.state == "finished", 60)
+        await e.shutdown()
+        return e
+
+    e = asyncio.run(scenario())
+    h = e.history("Anna")
+    rep = json.loads((e.session_dir(h["sessions"][-1]["id"]) / "report.json").read_text())
+    assert rep["level"]["before"] == 1 and h["level"] >= 1
+    board = e.leaderboard()
+    assert any(c["label"] == "Giro migliore" and c["rows"][0]["name"] == "Anna" for c in board)
+    z = tmp_path / "b.zip"
+    make_backup(e.cfg.data_path, z)
+    other = tmp_path / "altro"
+    res = restore_backup(other, z)
+    assert res["sessions"] >= 2 and res["profiles"] == 1
+    assert restore_backup(other, z)["sessions"] == 0          # niente doppioni

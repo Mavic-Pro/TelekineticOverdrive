@@ -123,4 +123,15 @@ button { font: inherit; }
 .hlist button { width: 100%; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 3px; cursor: pointer; }
 .hlist button span { color: var(--mute); font-size: 14px; }
 .hlist button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.d-path { width: 100%; height: 110px; border-radius: 10px; display: block; }
+.hint { color: var(--mute); font-size: 14px; margin: 4px 0; }
+.htabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.htabs .btn.on { background: color-mix(in srgb, var(--accent) 25%, transparent); border-color: var(--accent); }
+.board { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.board ol { list-style: none; margin: 0; padding: 0; }
+.board li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.board li b { font-variant-numeric: tabular-nums; }
+.lvl { margin: 12px 0 0; font-size: 16px; }
+.lvl b { color: var(--accent); font-size: 20px; }
+.h-lvl { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .bar-i i { transition: none; } }

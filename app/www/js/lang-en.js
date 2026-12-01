@@ -40,4 +40,11 @@ export default {
   'La macchinina': 'The car', 'Giro migliore e tempo di gara': 'Best lap and race time', '{n} giri': '{n} laps',
   turbo: 'turbo', frenate: 'brakes', 'inversioni a U': 'U-turns', 'cruise control': 'cruise control', 'slittamenti da stress': 'stress skids',
   'corsie a sinistra': 'lanes left', 'corsie a destra': 'lanes right', 'turbo senza energia': 'turbos without energy', 'perdite di segnale': 'signal losses',
+
+  scarica: 'low', 'sul ghost': 'vs ghost', 'Nuovo giro record: {s} s!': 'New lap record: {s} s!',
+  '{n}, giro record: {s} secondi!': '{n}, record lap: {s} seconds!', '{n}, giro in {s} secondi.': '{n}, lap in {s} seconds.',
+  "Batteria dell'auto scarica: mettila in carica.": 'Car battery low: put it on charge.', "{n}: batteria dell'auto scarica.": '{n}: car battery low.',
+  "Batteria dell'auto scarica durante la partita.": 'Car battery ran low during the game.',
+  '{n}: turbo!': '{n}: turbo!', '{n}: segnale perso.': '{n}: signal lost.', '{n}: inversione!': '{n}: U-turn!', '{n}: battito alto, slittamento.': '{n}: high heart rate, skidding.',
+  'Ghost: confronto in diretta col tuo giro migliore': 'Ghost: live comparison with your best lap', 'Giro record da battere: {n}, {v} s': 'Lap record to beat: {n}, {v} s',
 };

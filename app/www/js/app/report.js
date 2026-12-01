@@ -2,6 +2,7 @@
 // Ogni giocatore ha un Recorder: 10 campioni al secondo (mente, battito, velocità, eventi).
 // A fine partita il report viene salvato nello storico di quella persona (localStorage).
 import { t, lang } from '../i18n.js';
+import { shareFile, pickTextFile } from './native.js';
 
 const KEEP_FULL = 60;      // partite con la timeline completa per persona
 const KEEP_MAX = 400;      // partite in tutto (le più vecchie solo con i numeri)
@@ -41,6 +42,7 @@ export class Recorder {
   get elapsed() { return (performance.now() - this.t0) / 1000; }
   /** m = pacchetto della fascia (o null); x = { speed (0-1), agitation, ... } */
   add(m, x = {}) {
+    if (!this.rows.length) { this.t0 = performance.now(); this.eventTimes = []; this.events = {}; }   // dopo un'eventuale calibrazione rapida
     this.rows.push({
       t: +this.elapsed.toFixed(1), focus: m ? r(m.focus, 3) : null, relax: m ? r(m.relax, 3) : null, hr: m?.hr ?? null, rmssd: m?.rmssd ?? null,
       roll: m ? r(m.roll, 1) : null, bad: m ? (m.bad ?? 0) : 4, speed: r(x.speed ?? 0, 3), agit: r(x.agitation, 3), jaw: !!m?.jaw, eyes: !!m?.eyes_closed,
@@ -49,8 +51,9 @@ export class Recorder {
   ev(type) { this.events[type] = (this.events[type] || 0) + 1; this.eventTimes.push([+this.elapsed.toFixed(1), type]); }
   lap(s) { this.laps.push(+s.toFixed(3)); }
 
-  /** chiude la partita: crea il report, lo salva nello storico e lo restituisce (null se troppo breve) */
-  finish(result = {}) {
+  /** chiude la partita: crea il report, lo salva nello storico e lo restituisce (null se troppo breve).
+   *  decorate(rep) può aggiungere campi (livello, ghost, percorso) prima del salvataggio */
+  finish(result = {}, decorate = null) {
     const rows = this.rows, d = rows.length ? Math.max(rows.at(-1).t, 0.1) : this.elapsed;
     if (d < 10 || rows.length < 50) return null;
     const dt = d / rows.length;
@@ -90,6 +93,7 @@ export class Recorder {
       device: this.info.device || {}, summary: sum, events: this.events, event_times: this.eventTimes.slice(-400), laps: this.laps,
       result: result, timeline: tl,
     };
+    decorate?.(rep);
     History.add(this.app, rep);
     return rep;
   }
@@ -169,22 +173,39 @@ export function insights(rep, cfg, list) {
     if (s.best_lap != null && st.best_lap != null && s.best_lap < st.best_lap) out.push(t('Nuovo record personale sul giro: {s} s (prima {p} s).', { s: num(s.best_lap), p: num(st.best_lap) }));
     if (rep.result?.time != null && st.best_race != null && rep.result.time < st.best_race) out.push(t('Nuovo record personale in gara: {s} s.', { s: num(rep.result.time) }));
     if (s.focus_streak != null && st.best_streak != null && s.focus_streak > st.best_streak) out.push(t('Nuovo record di concentrazione continua: {s}.', { s: dur(s.focus_streak) }));
+    if (prev.length >= 3 && s.control != null && st.control != null && s.control < st.control - 0.2) out.push(t('Il controllo è sceso rispetto al solito ({a} contro {b}): conviene ricalibrare.', { a: num(s.control), b: num(st.control) }));
   } else out.push(t('Gioca ancora qualche partita: lo storico ti dirà se stai migliorando.'));
+  // record di tutti i giocatori
+  const mine = cfg.timeOf?.(rep);
+  if (mine != null) {
+    const rec = recordToBeat(cfg, rep.name, rep.id);
+    if (rec && mine < rec.value) out.push(t('Hai battuto il record di {n} ({v} s)!', { n: rec.name, v: num(rec.value) }));
+  }
+  if (rep.level && rep.level.after !== rep.level.before) out.push(rep.level.after > rep.level.before
+    ? t('Sali al livello {l}: la velocità massima aumenta.', { l: rep.level.after }) : t('Torni al livello {l}: velocità più bassa per riprendere il controllo.', { l: rep.level.after }));
+  if (rep.ghost?.best != null && rep.ghost.before != null) out.push(rep.ghost.best < rep.ghost.before
+    ? t('Hai battuto il tuo ghost di {d} s.', { d: num(rep.ghost.before - rep.ghost.best) }) : t('Il ghost è ancora davanti di {d} s.', { d: num(rep.ghost.best - rep.ghost.before) }));
+  if (rep.path?.distance != null) out.push(t('Strada percorsa: {d} m{e}.', { d: num(rep.path.distance, 1), e: rep.path.source === 'stima' ? ' ' + t('(stimata da velocità e direzione)') : '' }));
+  for (const w of rep.alerts || []) out.push(t(w));
   return out;
 }
 
 // ================================================================== grafici
-function canvasFit(c) {
-  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 300, h = c.clientHeight || 160;
+function canvasFit(c, size) {
+  const dpr = size ? 1 : window.devicePixelRatio || 1, w = size?.w || c.clientWidth || 300, h = size?.h || c.clientHeight || 160;
+  if (size) { const ctx = c.getContext('2d'); ctx.save(); ctx.translate(size.x, size.y); return { ctx, w, h, restore: () => ctx.restore() }; }
   c.width = w * dpr; c.height = h * dpr;
   const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, w, h };
 }
 /** series: [{ data, color, min, max, dash }], x: valori dell'asse orizzontale, opts.label(x) */
 export function chart(c, x, series, opts = {}) {
-  const { ctx, w, h } = canvasFit(c);
+  const { ctx, w, h, restore } = canvasFit(c, opts.size);
   const L = 30, R = 8, T = 8, B = 20, pw = w - L - R, ph = h - T - B;
-  ctx.clearRect(0, 0, w, h);
+  if (!opts.size) ctx.clearRect(0, 0, w, h);
+  try { drawChart(ctx, w, h, L, R, T, B, pw, ph, x, series, opts); } finally { restore?.(); }
+}
+function drawChart(ctx, w, h, L, R, T, B, pw, ph, x, series, opts) {
   ctx.strokeStyle = '#253040'; ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) { const y = T + (ph * i) / 4 + 0.5; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke(); }
   if (!x.length) return;
@@ -204,7 +225,7 @@ export function chart(c, x, series, opts = {}) {
     ctx.stroke(); ctx.setLineDash([]);
   }
   for (const m of opts.marks || []) { ctx.fillStyle = m.color; ctx.fillRect(X(m.x) - 1, T + ph - 8, 2, 8); }
-  ctx.fillStyle = '#93a1b0'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#93a1b0'; ctx.font = `${opts.fontPx || 11}px system-ui, sans-serif`; ctx.textAlign = 'right';
   const s0 = series[0];
   ctx.fillText(opts.yLabel ? opts.yLabel(s0.max ?? 1) : String(s0.max ?? 1), L - 4, T + 9); ctx.fillText(opts.yLabel ? opts.yLabel(s0.min ?? 0) : String(s0.min ?? 0), L - 4, T + ph);
   ctx.textAlign = 'center';
@@ -264,9 +285,11 @@ export function reportCard(rep, cfg, opts = {}) {
     <p class="legend"><i style="--k:${C.focus}"></i>${t('concentrazione')} <i style="--k:${C.relax}"></i>${t('calma')} <i style="--k:${css(rep.color || cfg.colors?.[0] || 'var(--accent)')}"></i>${t('velocità')} <i style="--k:${C.agit}"></i>${t('agitazione')}</p>
     ${rep.timeline.hr.some((v) => v != null) ? `<h3>${t('Battito')}</h3><canvas class="c-hr small"></canvas>` : ''}` : ''}
     ${laps}
+    ${rep.path?.pts?.length > 2 ? `<h3>${t('Percorso')}${rep.path.source === 'stima' ? ' ' + t('(stimato)') : ''}</h3><canvas class="c-path"></canvas>` : ''}
+    ${rep.level ? `<p class="lvl">${t('Livello')} <b>${rep.level.before}</b>${rep.level.after !== rep.level.before ? ` → <b>${rep.level.after}</b>` : ''}</p>` : ''}
     ${evs.length ? `<h3>${t('Comandi con la mente')}</h3><div class="chips">${evs.map(([k, n]) => `<span class="chip">${esc(t(cfg.events[k]))} <b>${n}</b></span>`).join('')}</div>` : ''}
     <h3>${t('Cosa è successo')}</h3><ul class="insights">${insights(rep, cfg, list).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-    <div class="btns"><button class="btn ghost r-copy">${t('Copia il riepilogo')}</button>${opts.history ? `<button class="btn link r-del">${t('Elimina questa partita')}</button>` : `<button class="btn ghost r-hist">${t('Storico di {n}', { n: esc(rep.name) })}</button>`}</div>`;
+    <div class="btns"><button class="btn ghost r-copy">${t('Copia il riepilogo')}</button><button class="btn ghost r-img">${t('Immagine')}</button><button class="btn ghost r-pdf">PDF</button>${cfg.recalibrate && list.length >= 3 && s.control != null && stats(list, rep.id).control != null && s.control < stats(list, rep.id).control - 0.2 ? `<button class="btn ghost r-cal">${t('Ricalibra')}</button>` : ''}${opts.history ? `<button class="btn link r-del">${t('Elimina questa partita')}</button>` : `<button class="btn ghost r-hist">${t('Storico di {n}', { n: esc(rep.name) })}</button>`}</div>`;
   requestAnimationFrame(() => {
     const tl = rep.timeline; if (!tl) return;
     const sp = css(rep.color || cfg.colors?.[0] || 'var(--accent)');
@@ -274,6 +297,8 @@ export function reportCard(rep, cfg, opts = {}) {
     chart(el.querySelector('.c-main'), tl.t, [
       { data: tl.agit, color: C.agit, width: 1, dash: [3, 3] }, { data: tl.relax, color: C.relax }, { data: tl.focus, color: C.focus }, { data: tl.speed, color: sp, width: 2.5 },
     ], { marks, yLabel: (v) => num(v, 1) });
+    const pc = el.querySelector('.c-path');
+    if (pc) { const { ctx, w, h } = canvasFit(pc); drawPath(ctx, rep.path.pts, 0, 0, w, h, sp); }
     const hc = el.querySelector('.c-hr');
     if (hc) { const v = tl.hr.filter((x) => x != null); chart(hc, tl.t, [{ data: tl.hr, color: C.hr, min: Math.floor(Math.min(...v) - 3), max: Math.ceil(Math.max(...v) + 3) }], { yLabel: (x) => Math.round(x) }); }
   });
@@ -281,6 +306,9 @@ export function reportCard(rep, cfg, opts = {}) {
     const txt = summaryText(rep, cfg);
     try { await navigator.clipboard.writeText(txt); e.target.textContent = t('Copiato!'); } catch { prompt(t('Copia il testo:'), txt); }
   };
+  el.querySelector('.r-img').onclick = async () => { const c = reportCanvas(rep, cfg); c.toBlob((b) => shareFile(`${fileBase(rep, cfg)}.png`, b, 'image/png', t('Report di {n}', { n: rep.name })), 'image/png'); };
+  el.querySelector('.r-pdf').onclick = () => { const c = reportCanvas(rep, cfg); shareFile(`${fileBase(rep, cfg)}.pdf`, canvasPdf(c), 'application/pdf', t('Report di {n}', { n: rep.name })); };
+  el.querySelector('.r-cal')?.addEventListener('click', () => cfg.recalibrate(rep.name));
   el.querySelector('.r-hist')?.addEventListener('click', () => cfg.openHistory?.(rep.name));
   el.querySelector('.r-del')?.addEventListener('click', () => { if (confirm(t('Eliminare questa partita dallo storico?'))) { History.remove(cfg.app, rep.name, rep.id); opts.onDelete?.(); } });
   return el;
@@ -299,15 +327,22 @@ export function summaryText(rep, cfg) {
 }
 
 // ================================================================== schermata dello storico
-export function renderHistory(box, cfg, name) {
+export function renderHistory(box, cfg, name, view = 'player') {
   const people = History.people(cfg.app);
   box.innerHTML = '';
-  if (!people.length) { box.innerHTML = `<p class="empty">${t('Ancora nessuna partita salvata. Gioca una partita di almeno 10 secondi e la trovi qui.')}</p>`; return; }
+  const tabs = document.createElement('div');
+  tabs.className = 'htabs';
+  tabs.innerHTML = `<button class="btn ghost ${view === 'player' ? 'on' : ''}" data-v="player">${t('Giocatore')}</button><button class="btn ghost ${view === 'board' ? 'on' : ''}" data-v="board">${t('Classifiche')}</button><button class="btn ghost ${view === 'data' ? 'on' : ''}" data-v="data">${t('Backup')}</button>`;
+  tabs.querySelectorAll('button').forEach((b) => (b.onclick = () => renderHistory(box, cfg, name, b.dataset.v)));
+  box.appendChild(tabs);
+  if (view === 'board') return renderBoard(box, cfg);
+  if (view === 'data') return renderBackup(box, cfg, () => renderHistory(box, cfg, name, 'data'));
+  if (!people.length) { box.insertAdjacentHTML('beforeend', `<p class="empty">${t('Ancora nessuna partita salvata. Gioca una partita di almeno 10 secondi e la trovi qui.')}</p>`); return; }
   if (!name || !people.some((p) => p.toLowerCase() === name.toLowerCase())) name = people[0];
   const list = History.list(cfg.app, name), st = stats(list);
   const head = document.createElement('div');
   head.className = 'hhead';
-  head.innerHTML = `<label>${t('Giocatore')} <select class="h-who">${people.map((p) => `<option ${p.toLowerCase() === name.toLowerCase() ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+  head.innerHTML = `<label>${t('Giocatore')} <select class="h-who">${people.map((p) => `<option ${p.toLowerCase() === name.toLowerCase() ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select> <span class="chip h-lvl"></span></label>
     <div class="kpis">${[
       [st.games, t('partite')], [dur(st.time), t('tempo totale')], [num(st.focus_mean), t('concentrazione media')], [num(st.best_focus), t('miglior concentrazione media')],
       [dur(st.best_streak), t('serie concentrata più lunga')], st.best_lap != null ? [num(st.best_lap) + ' s', t('giro migliore')] : null,
@@ -321,9 +356,10 @@ export function renderHistory(box, cfg, name) {
     <h3>${t('Partite')}</h3>`;
   box.appendChild(head);
   head.querySelector('.h-who').onchange = (e) => renderHistory(box, cfg, e.target.value);
+  head.querySelector('.h-lvl').textContent = t('Livello {l}', { l: Levels.get(cfg.app, name) });
   head.querySelector('.h-clear').onclick = () => { if (confirm(t('Cancellare tutto lo storico di {n}?', { n: name }))) { History.clear(cfg.app, name); renderHistory(box, cfg); } };
-  head.querySelector('.h-export').onclick = () => download(`${cfg.app}-${name}.json`, JSON.stringify(list, null, 1), 'application/json');
-  head.querySelector('.h-csv').onclick = () => download(`${cfg.app}-${name}.csv`, csv(list), 'text/csv');
+  head.querySelector('.h-export').onclick = () => shareFile(`${cfg.app}-${name}.json`, JSON.stringify(list, null, 1), 'application/json');
+  head.querySelector('.h-csv').onclick = () => shareFile(`${cfg.app}-${name}.csv`, csv(list), 'text/csv');
   requestAnimationFrame(() => {
     const idx = list.map((_, i) => i + 1);
     const lab = (v) => String(Math.round(v));
@@ -360,11 +396,229 @@ function csv(list) {
   const rows = list.map((x) => [x.date, x.kind, x.mode, ...cols.slice(3, 17).map((k) => x.summary[k] ?? ''), x.result?.position ?? '', x.result?.time ?? '']);
   return [cols.join(';'), ...rows.map((rw) => rw.map((v) => String(v ?? '').replace(/;/g, ',')).join(';'))].join('\n');
 }
-async function download(name, text, type) {
-  const file = typeof File === 'function' ? new File([text], name, { type }) : null;
-  try { if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* condivisione annullata */ }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+
+// ================================================================== livelli (allenamento progressivo)
+export const LEVEL_MAX = 10;
+export const Levels = {
+  key: (app, name) => `${app}_level_${name.trim().toLowerCase()}`,
+  get(app, name) { const v = +localStorage.getItem(this.key(app, name)); return v >= 1 ? Math.min(LEVEL_MAX, v) : 1; },
+  set(app, name, v) { try { localStorage.setItem(this.key(app, name), String(Math.max(1, Math.min(LEVEL_MAX, v)))); } catch { /* */ } },
+  /** dopo una partita di almeno 30 s: sali se il robot ti seguiva bene e sei stato concentrato, scendi se era fuori controllo */
+  update(app, rep) {
+    const s = rep.summary, before = this.get(app, rep.name);
+    let after = before;
+    if (s.duration >= 30) {
+      if ((s.control ?? 0) >= 0.5 && (s.focus_high_pct ?? 0) >= 25 && (s.signal_pct ?? 0) >= 80) after = Math.min(LEVEL_MAX, before + 1);
+      else if (s.control != null && s.control < 0.15 && before > 1) after = before - 1;
+    }
+    this.set(app, rep.name, after);
+    return { before, after };
+  },
+};
+
+// ================================================================== classifiche
+/** il record di tempo (giro o gara) degli altri giocatori: { name, value } */
+export function recordToBeat(cfg, except = '', excludeId = null) {
+  let best = null;
+  for (const p of History.people(cfg.app)) {
+    if (p.toLowerCase() === except.trim().toLowerCase()) continue;
+    for (const r of History.list(cfg.app, p)) {
+      const v = r.id === excludeId ? null : cfg.timeOf(r);
+      if (v != null && (!best || v < best.value)) best = { name: p, value: v };
+    }
+  }
+  return best;
+}
+function renderBoard(box, cfg) {
+  const ppl = History.people(cfg.app).map((n) => ({ name: n, st: stats(History.list(cfg.app, n)), level: Levels.get(cfg.app, n) }));
+  if (!ppl.length) { box.insertAdjacentHTML('beforeend', `<p class="empty">${t('Ancora nessuna partita salvata. Gioca una partita di almeno 10 secondi e la trovi qui.')}</p>`); return; }
+  const cats = [
+    { label: cfg.timeTrend, val: (p) => (cfg.app === 'tod' ? p.st.best_lap : p.st.best_race), lower: true, fmt: (v) => num(v) + ' s' },
+    { label: 'Miglior concentrazione media', val: (p) => p.st.best_focus, fmt: (v) => num(v) },
+    { label: 'Serie concentrata più lunga', val: (p) => p.st.best_streak, fmt: dur },
+    { label: 'Controllo medio', val: (p) => p.st.control, fmt: (v) => num(v) },
+    { label: 'Vittorie', val: (p) => p.st.wins || null, fmt: String },
+    { label: 'Livello', val: (p) => p.level, fmt: (v) => String(v) },
+    { label: 'Partite giocate', val: (p) => p.st.games, fmt: String },
+    { label: 'Tempo di guida', val: (p) => p.st.time, fmt: dur },
+  ];
+  const el = document.createElement('div'); el.className = 'board';
+  el.innerHTML = cats.map((c) => {
+    const rows = ppl.filter((p) => c.val(p) != null).sort((a, b) => (c.lower ? c.val(a) - c.val(b) : c.val(b) - c.val(a))).slice(0, 5);
+    if (!rows.length) return '';
+    return `<section class="hhead"><h3>${esc(t(c.label))}</h3><ol>${rows.map((p, i) => `<li><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${esc(p.name)}</span><b>${esc(c.fmt(c.val(p)))}</b></li>`).join('')}</ol></section>`;
+  }).join('');
+  box.appendChild(el);
+}
+
+// ================================================================== backup e ripristino
+function renderBackup(box, cfg, refresh) {
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith(cfg.app));
+  const el = document.createElement('div'); el.className = 'hhead';
+  el.innerHTML = `<h3>${t('Backup completo')}</h3><p class="hint">${t("Storico, calibrazioni, livelli, ghost e impostazioni di tutti i giocatori in un solo file. Salvalo su Drive o mandatelo: serve se cambi telefono o reinstalli l'app.")}</p>
+    <div class="btns"><button class="btn b-save">${t('Salva il backup')}</button><button class="btn ghost b-load">${t('Ripristina da un file')}</button></div><p class="st b-msg">${t('{n} voci salvate sul telefono.', { n: keys.length })}</p>`;
+  el.querySelector('.b-save').onclick = () => {
+    const data = Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]));
+    const stamp = new Date().toISOString().slice(0, 10);
+    shareFile(`${cfg.app}-backup-${stamp}.json`, JSON.stringify({ app: cfg.app, v: 1, date: new Date().toISOString(), data }), 'application/json', t('Backup'));
+  };
+  el.querySelector('.b-load').onclick = async () => {
+    const txt = await pickTextFile();
+    if (!txt) return;
+    const n = restoreBackup(cfg, txt);
+    el.querySelector('.b-msg').textContent = n < 0 ? t('Questo file non è un backup di questa app.') : t('Ripristinate {n} voci. Le partite già presenti non sono state duplicate.', { n });
+    if (n >= 0) setTimeout(refresh, 1500);
+  };
+  box.appendChild(el);
+}
+/** unisce un backup a quello che c'è: gli storici si sommano (senza doppioni), il resto viene sovrascritto */
+export function restoreBackup(cfg, txt) {
+  let b;
+  try { b = JSON.parse(txt); } catch { return -1; }
+  if (!b || b.app !== cfg.app || typeof b.data !== 'object') return -1;
+  let n = 0;
+  for (const [k, v] of Object.entries(b.data)) {
+    try {
+      if (k.includes('_hist_')) {
+        const cur = JSON.parse(localStorage.getItem(k) || '[]'), add = JSON.parse(v || '[]');
+        const ids = new Set(cur.map((x) => x.id));
+        const merged = [...cur, ...add.filter((x) => !ids.has(x.id))].sort((a, c) => (a.date < c.date ? -1 : 1));
+        localStorage.setItem(k, JSON.stringify(merged));
+      } else if (k.endsWith('_people')) {
+        const set = new Set([...JSON.parse(localStorage.getItem(k) || '[]'), ...JSON.parse(v || '[]')]);
+        localStorage.setItem(k, JSON.stringify([...set].sort((a, c) => a.localeCompare(c))));
+      } else localStorage.setItem(k, v);
+      n++;
+    } catch { /* voce rovinata: la salto */ }
+  }
+  return n;
+}
+
+// ================================================================== percorso
+export function drawPath(ctx, pts, x, y, w, h, color = '#2dd4bf') {
+  ctx.fillStyle = '#0f141a'; ctx.fillRect(x, y, w, h);
+  if (!pts || pts.length < 2) return;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs, 0), maxX = Math.max(...xs, 0), minY = Math.min(...ys, 0), maxY = Math.max(...ys, 0);
+  const span = Math.max(maxX - minX, maxY - minY, 50), pad = 14;
+  const k = Math.min(w - 2 * pad, h - 2 * pad) / span;
+  const ox = x + w / 2 - ((minX + maxX) / 2) * k, oy = y + h / 2 + ((minY + maxY) / 2) * k;
+  const P = (p) => [ox + p[0] * k, oy - p[1] * k];
+  // griglia da 1 metro
+  ctx.strokeStyle = '#1c2530'; ctx.lineWidth = 1;
+  const step = 100 * k;
+  if (step > 8) {
+    for (let gx = x + (((ox - x) % step) + step) % step; gx < x + w; gx += step) { ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke(); }
+    for (let gy = y + (((oy - y) % step) + step) % step; gy < y + h; gy += step) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke(); }
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath();
+  pts.forEach((p, i) => { const [a, b] = P(p); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
+  ctx.stroke();
+  const [sx, sy] = P(pts[0]), [ex, ey] = P(pts.at(-1));
+  ctx.fillStyle = '#eef2f5'; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#93a1b0'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
+  if (step > 8) ctx.fillText('1 m', x + 6, y + h - 6);
+}
+
+// ================================================================== immagine e PDF del report
+const fileBase = (rep, cfg) => `${cfg.app === 'tod' ? 'overdrive' : 'ollie'}-${rep.name.replace(/[^\w-]+/g, '_')}-${rep.date.slice(0, 16).replace(/[:T]/g, '-')}`;
+
+function wrapText(ctx, text, maxW) {
+  const words = text.split(' '), lines = [];
+  let cur = '';
+  for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (ctx.measureText(tst).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tst; }
+  if (cur) lines.push(cur);
+  return lines;
+}
+/** disegna tutto il report su una tela larga 1080 px (per immagine e PDF) */
+export function reportCanvas(rep, cfg) {
+  const s = rep.summary, W = 1080, M = 48, list = History.list(cfg.app, rep.name);
+  const c = document.createElement('canvas'); c.width = W; c.height = 3200;
+  const color = css(rep.color || cfg.colors?.[0] || 'var(--accent)');
+  const draw = () => {
+    const ctx = c.getContext('2d');
+    let y = M;
+    ctx.fillStyle = '#0d1116'; ctx.fillRect(0, 0, W, c.height);
+    ctx.fillStyle = '#eef2f5'; ctx.font = '800 44px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(t(cfg.title), M, y + 40); y += 70;
+    ctx.fillStyle = color; ctx.fillRect(M, y, 80, 6); y += 34;
+    ctx.fillStyle = '#eef2f5'; ctx.font = '700 36px system-ui, sans-serif'; ctx.fillText(rep.name, M, y + 10); y += 44;
+    ctx.fillStyle = '#93a1b0'; ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText(`${when(rep.date)} · ${t(rep.kind === 'race' ? 'Gara' : 'Guida libera')}`, M, y + 6); y += 40;
+    const kp = [[dur(s.duration), t('durata')], rep.result?.position ? [`${rep.result.position}°`, t('posizione')] : null,
+      rep.result?.time != null ? [num(rep.result.time) + ' s', t('tempo di gara')] : null, s.best_lap != null ? [num(s.best_lap) + ' s', t('giro migliore')] : null,
+      [num(s.focus_mean), t('concentrazione media')], [num(s.relax_mean), t('calma media')], [pct(s.focus_high_pct), t('tempo concentrato')],
+      [dur(s.focus_streak), t('serie più lunga')], s.hr_mean != null ? [Math.round(s.hr_mean) + ' bpm', t('battito medio')] : null,
+      [num(s.control), t('controllo')], [pct(s.signal_pct), t('contatto buono')], rep.level ? [String(rep.level.after), t('livello')] : null,
+      rep.path?.distance != null ? [num(rep.path.distance, 1) + ' m', t('strada percorsa')] : null].filter(Boolean);
+    const cw = (W - 2 * M - 2 * 16) / 3;
+    kp.forEach(([v, l], i) => {
+      const x = M + (i % 3) * (cw + 16), yy = y + Math.floor(i / 3) * 112;
+      ctx.fillStyle = '#151b22'; ctx.fillRect(x, yy, cw, 96);
+      ctx.fillStyle = '#eef2f5'; ctx.font = '700 38px system-ui, sans-serif'; ctx.fillText(v, x + 18, yy + 50);
+      ctx.fillStyle = '#93a1b0'; ctx.font = '21px system-ui, sans-serif'; ctx.fillText(l, x + 18, yy + 80);
+    });
+    y += Math.ceil(kp.length / 3) * 112 + 20;
+    const tl = rep.timeline;
+    if (tl) {
+      ctx.fillStyle = '#93a1b0'; ctx.font = '600 22px system-ui, sans-serif'; ctx.fillText(t('Mente e velocità nel tempo').toUpperCase(), M, y + 20); y += 36;
+      ctx.fillStyle = '#151b22'; ctx.fillRect(M, y, W - 2 * M, 340);
+      chart(c, tl.t, [{ data: tl.agit, color: C.agit, width: 2, dash: [6, 6] }, { data: tl.relax, color: C.relax, width: 3 }, { data: tl.focus, color: C.focus, width: 3 }, { data: tl.speed, color, width: 4 }],
+        { size: { x: M + 10, y: y + 10, w: W - 2 * M - 20, h: 320 }, fontPx: 18, yLabel: (v) => num(v, 1) });
+      y += 352;
+      ctx.font = '22px system-ui, sans-serif'; ctx.textAlign = 'left';
+      let lx = M;
+      for (const [col, lab] of [[C.focus, t('concentrazione')], [C.relax, t('calma')], [color, t('velocità')], [C.agit, t('agitazione')]]) {
+        ctx.fillStyle = col; ctx.fillRect(lx, y + 4, 28, 6); ctx.fillStyle = '#93a1b0'; ctx.fillText(lab, lx + 36, y + 14); lx += 64 + ctx.measureText(lab).width;
+      }
+      y += 40;
+    }
+    if (rep.path?.pts?.length > 2) {
+      ctx.fillStyle = '#93a1b0'; ctx.font = '600 22px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(t('Percorso').toUpperCase(), M, y + 20); y += 36;
+      drawPath(ctx, rep.path.pts, M, y, W - 2 * M, 420, color); y += 440;
+    }
+    ctx.fillStyle = '#93a1b0'; ctx.font = '600 22px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(t('Cosa è successo').toUpperCase(), M, y + 20); y += 50;
+    ctx.fillStyle = '#eef2f5'; ctx.font = '25px system-ui, sans-serif';
+    for (const line of insights(rep, cfg, list)) {
+      const ls = wrapText(ctx, line, W - 2 * M - 30);
+      ctx.fillText('•', M, y); ls.forEach((l, i) => ctx.fillText(l, M + 30, y + i * 34));
+      y += ls.length * 34 + 12;
+    }
+    y += 20;
+    ctx.fillStyle = '#5b6878'; ctx.font = '20px system-ui, sans-serif'; ctx.fillText(t('Non è un dispositivo medico.'), M, y); y += M;
+    return y;
+  };
+  const h = draw();
+  c.height = Math.ceil(h); draw();   // seconda passata con l'altezza giusta
+  return c;
+}
+
+/** PDF di una sola pagina con l'immagine del report (JPEG), senza librerie */
+export function canvasPdf(c) {
+  const jpg = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]);
+  const img = new Uint8Array(jpg.length); for (let i = 0; i < jpg.length; i++) img[i] = jpg.charCodeAt(i);
+  const pw = 595, ph = Math.round((c.height * pw) / c.width);
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => {
+    offs[n] = len;
+    push(`${n} 0 obj\n${body}\n`);
+    if (stream) { push('stream\n'); push(stream); push('\nendstream\n'); }
+    push('endobj\n');
+  };
+  push('%PDF-1.4\n');
+  const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, `<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>`, img);
+  obj(5, `<< /Length ${content.length} >>`, content);
+  const xref = len;
+  push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}`);
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(len); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return new Blob([out], { type: 'application/pdf' });
 }

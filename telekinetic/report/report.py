@@ -324,6 +324,9 @@ def compare_insights(cmp: dict) -> list[str]:
     if "focus_speed_corr" in d and n >= 2 and abs(d["focus_speed_corr"]) >= 0.1:
         out.append("La macchinina ti ha seguito " + ("meglio" if d["focus_speed_corr"] > 0 else "peggio") +
                    f" del solito (correlazione {d['focus_speed_corr']:+.2f}).")
+    if "focus_speed_corr" in d and n >= 3 and d["focus_speed_corr"] <= -0.2:
+        out.append("Il controllo è sceso parecchio rispetto al solito: conviene ricalibrare (scheda Calibrazione, "
+                   "anche solo la rapida).")
     for r in cmp.get("records", []):
         if r["what"] in _RECORD_TXT and r.get("before") is not None:
             out.append(_RECORD_TXT[r["what"]].format(v=r["value"], b=r["before"]))

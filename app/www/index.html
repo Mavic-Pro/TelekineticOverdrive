@@ -14,7 +14,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
   .chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--line); }
   .chip.hot { background: #ef4444; } .chip.go { background: #f59e0b; color: #111; } .chip.cool { background: #38bdf8; color: #111; }
-  .laps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .laps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
   .laps b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
   .laps span { font-size: 12px; color: var(--mute); }
 </style>
@@ -50,6 +50,7 @@
   <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Gara</h2></div>
   <div class="race">
     <label class="row"><span data-i18n>Giri</span> <select id="laps"><option>3</option><option selected>5</option><option>10</option></select></label>
+    <p class="hint" id="to-beat"></p>
     <p class="count" id="count">—</p>
     <button class="btn big" id="race-go" data-i18n>Pronti, partenza, via</button>
     <ol class="results" id="results"></ol>
@@ -77,6 +78,10 @@
     <label class="check"><input type="checkbox" id="energy"> <span data-i18n>Il turbo consuma energia (si ricarica restando calmi)</span></label>
     <label class="check"><input type="checkbox" id="uturn"> <span data-i18n>Inversione a U tenendo stretti i denti (sperimentale)</span></label>
     <label class="check"><input type="checkbox" id="leds"> <span data-i18n>Luci dell'auto dal tuo stato</span></label>
+    <label class="check"><input type="checkbox" id="ghost"> <span data-i18n>Ghost: confronto in diretta col tuo giro migliore</span></label>
+    <label class="check"><input type="checkbox" id="voice"> <span data-i18n>Telecronaca vocale (partenza, giri, arrivi, avvisi)</span></label>
+    <label class="check"><input type="checkbox" id="progressive"> <span data-i18n>Allenamento progressivo: la velocità massima cresce col livello del giocatore</span></label>
+    <label class="check"><input type="checkbox" id="quickCal"> <span data-i18n>Calibrazione rapida (20 secondi) prima di ogni partita</span></label>
   </div>
 </section>
 

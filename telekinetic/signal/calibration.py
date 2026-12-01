@@ -42,6 +42,7 @@ class CalibrationProfile:
     quality: float = 0.0          # frazione di campioni con buon contatto
     created: str = ""
     notes: list = field(default_factory=list)
+    quick_at: str = ""            # ultima calibrazione rapida (solo concentrazione e relax)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -59,7 +60,7 @@ def _durations(cfg, simulated: bool) -> dict[str, float]:
     scale = c.sim_scale if simulated else 1.0
     return {
         "relax": c.relax_s * scale,
-        "eyes_closed": c.eyes_closed_s * scale,
+        "eyes_closed": c.eyes_closed_s * scale if c.eyes_closed_s > 0 else 0.0,
         "focus": c.focus_s * scale,
         "blink": max(c.gesture_s * scale, 3.0),
         "jaw": max(c.gesture_s * scale, 3.0),
@@ -70,9 +71,13 @@ def _durations(cfg, simulated: bool) -> dict[str, float]:
 class CalibrationSession:
     """Raccoglie le feature fase per fase e alla fine calcola il profilo."""
 
-    def __init__(self, cfg, simulated: bool = False):
+    def __init__(self, cfg, simulated: bool = False, quick: bool = False):
+        """quick: calibrazione rapida (10 s di relax e 10 di concentrazione) prima di una partita."""
         self.durations = _durations(cfg, simulated)
-        self.phases = [(k, t, i, self.durations[k]) for k, t, i in PHASES]
+        self.quick = quick
+        if quick:
+            self.durations = {k: (v * 0.5 if k in ("relax", "focus") else 0.0) for k, v in self.durations.items()}
+        self.phases = [(k, t, i, self.durations[k]) for k, t, i in PHASES if self.durations[k] > 0]
         self.samples: dict[str, list[Features]] = {k: [] for k, *_ in PHASES}
         self.index = 0
         self.phase_started: float | None = None
@@ -132,6 +137,8 @@ class CalibrationSession:
             n_total += len(settled(key))
             good_total += len(ss)
             if len(ss) < 3:
+                if not self.samples[key] and self.durations.get(key, 0) == 0:
+                    continue  # fase saltata
                 prof.notes.append(f"Fase '{key}': troppo pochi campioni con buon contatto")
                 continue
             lf = np.log([max(f.focus_raw, 1e-6) for f in ss])
@@ -152,6 +159,9 @@ class CalibrationSession:
             if prof.alpha_temporal["closed"] < prof.alpha_temporal["open"] * 1.15:
                 prof.notes.append("Differenza occhi aperti/chiusi debole: il cruise control "
                                   "userà una soglia generica")
+        if self.quick:   # rapida: blink, mascella e testa restano quelli della calibrazione completa
+            prof.quality = round(good_total / n_total, 3) if n_total else 0.0
+            return prof
         # mascella: baseline EMG da fermo e livello quando stringi
         relax_emg = [f.emg_rms for f in settled("relax") if f.bad_channels < 3]
         if relax_emg:

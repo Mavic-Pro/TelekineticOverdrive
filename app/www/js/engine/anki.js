@@ -53,7 +53,8 @@ export class AnkiCar {
     this.lanes = [-67.5, -22.5, 22.5, 67.5]; this.lane = 1; this.tag = 0;
     this.queue = Promise.resolve(); this.pendingSpeed = null; this.sending = false;
     this.piece = null; this.lastPiece = null; this.lapStart = null; this.segments = 0; this.laps = []; this.battery = null; this.reported = 0; this.delocalized = false;
-    this.onchange = () => {}; this.onlap = () => {};
+    this.onchange = () => {}; this.onlap = () => {}; this.onpiece = () => {};
+    this.splits = []; this.lastSplits = [];   // tempi di passaggio su ogni pezzo del giro (per il ghost)
   }
   async connect(all = false) {
     this.status = 'scelta della macchinina...'; this.onchange();
@@ -99,7 +100,7 @@ export class AnkiCar {
   }
   uturn() { this.lapStart = null; this.segments = 0; this.lastPiece = null; return this.send(P.uturn()); }
   color(r, g, b, effect = EFFECT.STEADY, cycles = 0) { return this.send(P.color(r, g, b, effect, cycles)); }
-  resetLaps() { this.laps = []; this.lapStart = null; this.segments = 0; this.lastPiece = null; }
+  resetLaps() { this.laps = []; this.lapStart = null; this.segments = 0; this.lastPiece = null; this.splits = []; this.lastSplits = []; }
   notify(dv) {
     const m = decode(dv);
     if (!m) return;
@@ -112,10 +113,13 @@ export class AnkiCar {
         const t = performance.now() / 1000;
         // un giro = ripasso sul pezzo di partenza dopo almeno due pezzi
         if (m.piece === PIECE_START) {
-          if (this.lapStart != null && this.segments >= 2) { const lap = t - this.lapStart; this.laps.push(lap); this.onlap(lap); }
-          this.lapStart = t; this.segments = 0;
+          if (this.lapStart != null && this.segments >= 2) { const lap = t - this.lapStart; this.lastSplits = this.splits; this.laps.push(lap); this.onlap(lap, this.lastSplits); }
+          this.lapStart = t; this.segments = 0; this.splits = [];
         }
-        if (this.lapStart != null) this.segments++;
+        if (this.lapStart != null) {
+          this.segments++;
+          if (m.piece !== PIECE_START) { this.splits.push(+(t - this.lapStart).toFixed(3)); this.onpiece(this.splits.length - 1, t - this.lapStart); }
+        }
       }
     }
     this.onchange();

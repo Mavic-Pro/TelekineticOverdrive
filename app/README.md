@@ -7,11 +7,17 @@ L'app Android di Telekinetic Overdrive: tutto è **dentro l'APK**, senza sito we
 - **Calibrazione personale** di un minuto, salvata per nome.
 - **Simulatore** con pulsanti sullo schermo, per provare senza fascia.
 - **Report a fine partita** per ogni giocatore: durata, posizione e tempi, concentrazione e calma medie, tempo concentrato e serie più lunga, battito e HRV, controllo (quanto il robot ti seguiva), contatto degli elettrodi, grafico nel tempo, comandi dati con la mente, osservazioni e confronto con le partite precedenti. Si apre da solo alla fine della gara o col pulsante "Fine e report".
+- **Ghost**: confronto in diretta, pezzo per pezzo, col tuo giro migliore; avviso di **batteria scarica**.
+- **Immagine e PDF del report** da condividere (WhatsApp, Drive, email) col menu di Android; export dello storico in JSON e CSV.
+- **Classifiche** di tutti i giocatori e **backup completo** (storico, calibrazioni, livelli, impostazioni) da salvare e ripristinare su un altro telefono.
+- **Allenamento progressivo**: livelli da 1 a 10, la velocità massima cresce quando il robot ti segue bene.
+- **Calibrazione rapida** di 20 secondi prima di ogni partita (facoltativa) e avviso quando il controllo scende.
+- **Telecronaca vocale**: conto alla rovescia, arrivi, record e avvisi.
 - **Storico e report**: per ogni persona le partite giocate, i record, l'andamento partita per partita e tutti i report passati. Si esporta in JSON o CSV; il riepilogo di una partita si copia per mandarlo in chat.
 - Lo schermo resta acceso mentre si guida; il tasto Indietro di Android torna al menu.
 - **Sicurezza**: "Ferma tutti" sempre in basso, e stop automatico se la fascia perde il segnale.
 
-Serve Android 7.0 o più recente, con Bluetooth LE.
+Serve Android 7.0 o più recente, con Bluetooth LE. Plugin usati: Bluetooth LE, schermo acceso, file e condivisione, sintesi vocale (dopo `npm install` vengono inclusi da `npx cap sync`).
 
 ## Come ottenere l'APK
 

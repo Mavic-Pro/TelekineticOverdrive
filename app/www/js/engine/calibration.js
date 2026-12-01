@@ -10,8 +10,10 @@ export const PHASES = [
 ];
 
 export class CalibrationSession {
-  constructor(scale = 1) {
-    this.phases = PHASES.map(([k, t, i, d]) => [k, t, i, Math.max(k === 'relax' || k === 'focus' ? 2 : 3, d * scale)]);
+  /** only: elenco di fasi da fare (calibrazione rapida: ['relax', 'focus']) */
+  constructor(scale = 1, only = null) {
+    this.only = only;
+    this.phases = PHASES.filter(([k]) => !only || only.includes(k)).map(([k, t, i, d]) => [k, t, i, Math.max(k === 'relax' || k === 'focus' ? 2 : 3, d * scale)]);
     this.samples = Object.fromEntries(PHASES.map(([k]) => [k, []]));
     this.index = 0; this.started = null; this.done = false;
   }
@@ -52,6 +54,11 @@ export class CalibrationSession {
     }
     const relaxEmg = settled('relax').filter((f) => f.bad_channels < 3).map((f) => f.emg_rms);
     if (relaxEmg.length) prof.emg_baseline = median(relaxEmg);
+    if (this.only) {   // calibrazione rapida: solo concentrazione e relax, il resto resta quello salvato
+      prof.quality = total ? +(good / total).toFixed(3) : 0;
+      if (prof.focus_log.focus && prof.focus_log.relax && prof.focus_log.focus[0] - prof.focus_log.relax[0] < 0.05) prof.notes.push('Focus e relax quasi uguali: il focus userà una scala automatica');
+      return prof;
+    }
     const jaw = this.samples.jaw.map((f) => f.emg_rms);
     if (jaw.length) {
       prof.emg_clench = percentile(jaw, 90);

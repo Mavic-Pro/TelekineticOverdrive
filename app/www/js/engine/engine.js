@@ -122,10 +122,12 @@ export class MindEngine {
   }
 
   // ---------------------------------------------------------------- calibrazione
-  startCalibration(pid) {
+  /** opts.quick: calibrazione rapida (10 s di relax e 10 di concentrazione) prima di una partita */
+  startCalibration(pid, opts = {}) {
     this.calibPid = pid;
+    this.calibQuick = !!opts.quick;
     this.setCalibration(null);
-    this.calib = new CalibrationSession(this.simulated ? 0.2 : 1);
+    this.calib = new CalibrationSession((this.simulated ? 0.2 : 1) * (opts.quick ? 0.5 : 1), opts.quick ? ['relax', 'focus'] : null);
   }
   cancelCalibration() { this.calib = null; this.calibPid = null; }
   calibStep(f, now) {
@@ -140,7 +142,7 @@ export class MindEngine {
       const pid = this.calibPid;
       this.calib = null; this.calibPid = null;
       if (this.simulated) this.sim.set({ focus: 0.4, relax: 0.5, jaw_clench: false, head_roll_deg: 0 });
-      this.emit({ type: '_calibrated', pid, profile: prof });
+      this.emit({ type: '_calibrated', pid, profile: prof, quick: this.calibQuick });
     }
   }
   simScript(now) {

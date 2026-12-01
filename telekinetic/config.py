@@ -113,6 +113,8 @@ class GameConfig:
     endurance_decay: float = 0.04   # quanto il focus "si consuma" al secondo
     ai_difficulty: float = 0.6      # 0 = lenta, 1 = velocissima
     max_duration_s: float = 600.0
+    progressive: bool = False       # allenamento progressivo: la velocità massima cresce col livello del giocatore
+    low_battery_mv: int = 3550      # sotto questa tensione avvisa che la macchinina va messa in carica
 
 
 @dataclass

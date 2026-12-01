@@ -267,6 +267,7 @@ let lastHistT = 0;
 let prevState = null;
 function onSnapshot() {
   const s = snap;
+  const firstSnap = !seenSnap; seenSnap = true;
   // storico
   if (s.t - lastHistT >= 0.2) {
     lastHistT = s.t;
@@ -277,8 +278,10 @@ function onSnapshot() {
     while (hist.t.length && s.t - hist.t[0] > HIST_S + 1) ["t", "focus", "relax", "speed"].forEach((k) => hist[k].shift());
   }
   (s.events || []).forEach((e) => {
-    if (!hist.events.some((x) => x.t === e.t && x.type === e.type)) hist.events.push(e);
+    if (!hist.events.some((x) => x.t === e.t && x.type === e.type)) { hist.events.push(e); if (!firstSnap) commentate(e, s); }
   });
+  if (s.state === "countdown" && s.countdown != null) { const n = Math.ceil(s.countdown); if (n !== lastCount && n > 0) { lastCount = n; speak(String(n)); } }
+  else lastCount = null;
   hist.events = hist.events.filter((e) => s.t - e.t < HIST_S).filter((e) => e.type !== "blink");
   if (s.features && s.player && s.state === "running") {
     const seg = Math.max(0, (s.player.segment_index || 1) - 1);
@@ -297,7 +300,6 @@ function onSnapshot() {
   else cd.hidden = true;
   if (prevState === "calibrating" && s.state !== "calibrating") loadProfiles();
   prevState = s.state;
-  const firstSnap = !seenSnap; seenSnap = true;
   if (s.last_report && s.last_report !== lastReport) {
     const first = firstSnap;
     lastReport = s.last_report;
@@ -757,6 +759,25 @@ function drawPhases() {
 }
 
 /* ================================================================ interfaccia */
+// ================================================================ TELECRONACA
+let lastCount = null;
+function speak(text) {
+  if (!$("voiceOn").checked || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "it-IT"; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+const spoken = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+function commentate(e, s) {
+  const d = e.detail || "";
+  if (e.type === "start") speak("Via!");
+  else if (e.type === "lap") { const m = d.match(/giro (\d+) in ([\d.]+) s/); if (m && d.startsWith("Tu")) speak(`Giro ${m[1]} in ${spoken(+m[2])} secondi.`); }
+  else if (e.type === "ghost") speak("Nuovo giro record!");
+  else if (e.type === "turbo") speak("Turbo!");
+  else if (e.type === "signal_lost") speak("Segnale perso.");
+  else if (e.type === "battery_low") speak("Batteria della macchinina scarica.");
+  else if (e.type === "finish") speak(`Partita ${d}. Il report è pronto.`);
+}
+
 // ================================================================ STORICO PER PERSONA
 let personHist = null;
 let seenSnap = false;   // il primo stato ricevuto non apre il report
@@ -771,6 +792,7 @@ async function loadHistory() {
     sel.value = people.some((p) => p.name === want) ? want : people[0].name;
     personHist = await api(`/api/history/${encodeURIComponent(sel.value)}`);
     personHist.records = people.find((p) => p.name === sel.value)?.records || {};
+    personHist.board = await api("/api/leaderboard");
     renderHistory();
   } catch (e) { say(e.message); }
 }
@@ -778,7 +800,7 @@ async function loadHistory() {
 function renderHistory() {
   const h = personHist, st = h.stats, ss = h.sessions;
   if (!ss.length) { $("historyBody").innerHTML = `<p class="empty span-12">${esc(h.name)} non ha ancora partite registrate.</p>`; return; }
-  const items = [[st.games, "partite"], [dur(st.time_s), "tempo in pista"], [st.laps, "giri"],
+  const items = [[st.games, "partite"], [h.level || "–", "livello"], [dur(st.time_s), "tempo in pista"], [st.laps, "giri"],
     [fmt(st.focus_mean), "focus medio"], [fmt(st.best_focus_mean), "miglior focus medio"],
     [st.best_focus_streak_s != null ? fmt(st.best_focus_streak_s, 0) + " s" : "–", "focus continuo record"],
     [st.best_lap ? fmt(st.best_lap) + " s" : "–", "giro migliore"],
@@ -797,6 +819,7 @@ function renderHistory() {
       <div class="legend"><span><i style="background:${C.focus}"></i>focus medio</span><span><i style="background:${C.relax}"></i>relax medio</span><span><i style="background:${C.ink2}"></i>controllo</span></div></div>
     <div class="panel span-6"><h2>Giro migliore, partita per partita</h2><canvas id="hLaps" style="height:200px"></canvas>
       <p class="hint">Più in basso è meglio.</p></div>
+    ${h.board && h.board.length ? `<div class="panel span-12"><h2>Classifiche di tutti i giocatori</h2><div class="board">${h.board.map((c) => `<div><h3>${esc(c.label)}</h3><ol>${c.rows.map((r, i) => `<li><span>${["🥇", "🥈", "🥉"][i] || i + 1 + "."} ${esc(r.name)}</span><b>${c.unit === "s" && c.label.includes("pista") ? dur(r.value) : fmt(r.value, c.unit === "s" || c.label === "Controllo medio" || c.label.includes("concentrazione") ? 2 : 0)}${c.unit === "s" && !c.label.includes("pista") ? " s" : ""}</b></li>`).join("")}</ol></div>`).join("")}</div></div>` : ""}
     <div class="panel span-12"><h2>Partite</h2>
       <table><thead><tr><th>Quando</th><th>Modalità</th><th>Durata</th><th>Giri</th><th>Giro migliore</th><th>Focus</th><th>Relax</th><th>Battito</th><th>Controllo</th><th>Contatto</th><th></th></tr></thead>
       <tbody>${[...ss].reverse().map((x) => `<tr>
@@ -844,12 +867,26 @@ async function init() {
     $("gameMode").value = store.get("tko_mode", "time_trial"); desc();
     calPhases = await api("/api/calibration/phases");
   } catch (e) { say(e.message); }
+  $("quickCal").checked = store.get("tko_quick", false) === true;
+  $("voiceOn").checked = store.get("tko_voice", true) !== false;
+  $("quickCal").addEventListener("change", () => store.set("tko_quick", $("quickCal").checked));
+  $("voiceOn").addEventListener("change", () => store.set("tko_voice", $("voiceOn").checked));
+  $("printReport").addEventListener("click", () => window.print());
   $("startGame").addEventListener("click", async () => {
     const profile = $("gameProfile").value.trim();
     store.set("tko_profile", profile); store.set("tko_mode", $("gameMode").value);
     Object.keys(segFocus).forEach((k) => delete segFocus[k]);
-    try { await api("/api/game/start", { body: { mode: $("gameMode").value, laps: Number($("gameLaps").value) || null, profile: profile || null } }); }
-    catch (e) { say(e.message); }
+    try {
+      if ($("quickCal").checked && profile) {
+        // calibrazione rapida: solo se il giocatore ha già una calibrazione completa
+        const r = await api("/api/calibration/start", { body: { profile, quick: true } });
+        if (r.quick) {
+          speak("Calibrazione rapida: rilassati, poi conta all'indietro.");
+          await new Promise((res) => { const iv = setInterval(() => { if (snap && snap.state !== "calibrating") { clearInterval(iv); res(); } }, 300); });
+        } else await api("/api/calibration/cancel", { body: {} });
+      }
+      await api("/api/game/start", { body: { mode: $("gameMode").value, laps: Number($("gameLaps").value) || null, profile: profile || null } });
+    } catch (e) { say(e.message); }
   });
   $("stopGame").addEventListener("click", () => api("/api/game/stop", { body: {} }).catch((e) => say(e.message)));
   $("estop").addEventListener("click", () => api("/api/estop", { body: {} }).catch((e) => say(e.message)));

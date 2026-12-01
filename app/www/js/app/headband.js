@@ -19,10 +19,19 @@ export class Headband {
       else if (m.type === 'calibration') { this.progress = m.progress; this.onchange(); }
       else if (m.type === '_calibrated') {
         this.calibrating = false; this.progress = null;
-        this.engine.setCalibration(m.profile);
-        this.saveProfile(m.profile);
-        this.note = [t('Calibrazione fatta e salvata.'), ...(m.profile.notes || []).map((x) => t(x))].join(' ');
+        let prof = m.profile;
+        if (m.quick && this.saved) {
+          // rapida: aggiorna solo concentrazione, relax e battito; blink, mascella e testa restano quelli salvati
+          const keep = ['focus_log', 'alpha_log', 'hr', 'rmssd', 'emg_baseline'];
+          prof = { ...this.saved, ...Object.fromEntries(keep.filter((k) => prof[k] != null && (typeof prof[k] !== 'object' || Object.keys(prof[k]).length)).map((k) => [k, prof[k]])),
+            quick_at: prof.created, notes: prof.notes };
+        }
+        this.engine.setCalibration(prof);
+        this.saveProfile(prof);
+        this.note = [t(m.quick ? 'Calibrazione rapida fatta.' : 'Calibrazione fatta e salvata.'), ...(prof.notes || []).map((x) => t(x))].join(' ');
+        this.quick = false;
         this.onchange();
+        this.oncalibrated?.(m.quick);
       } else if (m.type === '_muse') this.onchange();
     });
   }
@@ -57,18 +66,27 @@ export class Headband {
     let prof = null;
     try { prof = JSON.parse(localStorage.getItem(`${this.key}_cal_${name}`) || 'null'); } catch { /* */ }
     this.engine.setCalibration(prof);
+    this.saved = prof;
     this.profileName = name;
     this.note = prof ? t('Calibrazione salvata di {n}.', { n: name }) : t('Consigliato: calibra prima di guidare.');
     return prof;
   }
-  saveProfile(prof) { try { localStorage.setItem(`${this.key}_cal_${this.profileName}`, JSON.stringify(prof)); } catch { /* */ } }
+  saveProfile(prof) { this.saved = prof; try { localStorage.setItem(`${this.key}_cal_${this.profileName}`, JSON.stringify(prof)); } catch { /* */ } }
   calibrate() {
     if (this.calibrating) return;
     this.calibrating = true;
     this.engine.startCalibration(this.key);
     this.onchange();
   }
-  cancelCalibration() { this.engine.cancelCalibration(); this.calibrating = false; this.progress = null; this.onchange(); }
+  /** calibrazione rapida prima della partita: solo se ce n'è già una completa salvata */
+  quickCalibrate() {
+    if (this.calibrating || !this.saved || !this.active) return false;
+    this.calibrating = true; this.quick = true;
+    this.engine.startCalibration(this.key, { quick: true });
+    this.onchange();
+    return true;
+  }
+  cancelCalibration() { this.engine.cancelCalibration(); this.calibrating = false; this.quick = false; this.progress = null; this.engine.setCalibration(this.saved || null); this.onchange(); }
   // ---------------------------------------------------------------- simulatore
   sim(state) { this.engine.simMessage({ action: 'set', state }); }
   simAction(a) { this.engine.simMessage({ action: a }); }

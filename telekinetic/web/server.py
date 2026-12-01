@@ -20,6 +20,7 @@ STATIC = Path(__file__).parent / "static"
 
 class CalibrationReq(BaseModel):
     profile: str
+    quick: bool = False
 
 
 class GameReq(BaseModel):
@@ -106,7 +107,7 @@ def create_app(engine: Engine, manage_lifecycle: bool = True) -> FastAPI:
     @app.post("/api/calibration/start")
     async def cal_start(req: CalibrationReq):
         try:
-            return await engine.start_calibration(req.profile)
+            return await engine.start_calibration(req.profile, req.quick)
         except Exception as exc:
             err(exc)
 
@@ -137,6 +138,17 @@ def create_app(engine: Engine, manage_lifecycle: bool = True) -> FastAPI:
     @app.get("/api/sessions")
     async def sessions():
         return engine.sessions()
+
+    @app.get("/api/leaderboard")
+    async def leaderboard():
+        return engine.leaderboard()
+
+    @app.get("/api/backup")
+    async def backup():
+        from ..storage.backup import make_backup
+        data = make_backup(engine.cfg.data_path)
+        return Response(data, media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="telekinetic-backup.zip"'})
 
     @app.get("/api/history/{name}")
     async def history(name: str):

@@ -110,7 +110,15 @@ quanto sei avanti o indietro rispetto al ghost, pezzo per pezzo.
 - **Storico**: scegli un giocatore e vedi partite giocate, tempo in pista, giri, record (giro
   migliore, cronometro, zen, duelli vinti, concentrazione continua), l'andamento partita per
   partita di focus, relax, controllo e giro migliore, e la tabella di tutte le partite con
-  il link al report e il pulsante per eliminarle. Da terminale: `telekinetic storico Mattia`.
+  il link al report e il pulsante per eliminarle, più le **classifiche** di tutti i giocatori e il
+  pulsante per scaricare il **backup** di tutti i dati. Da terminale: `telekinetic storico Mattia`,
+  `telekinetic backup` e `telekinetic ripristina file.zip`.
+- Nella scheda Gara: **calibrazione rapida** di 20 secondi prima di partire (aggiorna concentrazione e
+  relax, tiene blink, mascella e testa) e **telecronaca vocale** (via, giri, record, turbo, segnale perso,
+  batteria scarica). Il report si stampa o si salva in **PDF** col pulsante apposito.
+- **Allenamento progressivo** (`"game": {"progressive": true}`): ogni giocatore ha un livello da 1 a 10 e
+  la velocità massima cresce quando la macchinina lo segue bene. **Batteria**: avviso quando la tensione
+  scende sotto `game.low_battery_mv`.
 - **Simulatore**: cursori e pulsanti per lo stato mentale simulato. Da tastiera: `B` doppio
   blink, `J` mascella, `E` occhi, frecce per la testa.
 

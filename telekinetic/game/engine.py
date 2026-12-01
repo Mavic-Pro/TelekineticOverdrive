@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import time
@@ -19,6 +20,7 @@ from ..report import build_report
 from ..report.report import compare_insights
 from ..storage.history import compare, make_summary, person_history, person_sessions, write_summary
 from ..signal import CalibrationSession, FeatureExtractor, Features
+from ..signal.calibration import CalibrationProfile
 from ..signal.dsp import BAND_NAMES
 from ..storage import Ghost, ProfileStore, SessionRecorder, layout_key, load_session
 from .ai_driver import AIDriver
@@ -33,8 +35,14 @@ EVENT_LABELS = {
     "cruise_timeout": "cruise scaduto", "stress": "stress: slittamento!", "lane_left": "corsia ←",
     "lane_right": "corsia →", "signal_lost": "segnale perso", "signal_ok": "segnale ok", "lap": "giro",
     "jaw_start": "mascella", "jaw_end": "mascella rilasciata", "phase": "fase", "start": "via",
-    "finish": "fine", "ghost": "record",
+    "finish": "fine", "ghost": "record", "battery_low": "batteria scarica",
 }
+LEVEL_MAX = 10
+
+
+def level_max_speed(base: int, level: int) -> int:
+    """Velocità massima (mm/s) per livello: 490 al livello 1, poi +70 a livello, fino al massimo impostato."""
+    return min(base, 420 + level * 70)
 
 
 class Engine:
@@ -175,13 +183,14 @@ class Engine:
             await self._tick_game(f, now)
 
     # ================================================================ calibrazione
-    async def start_calibration(self, profile_name: str) -> dict:
+    async def start_calibration(self, profile_name: str, quick: bool = False) -> dict:
         if self.state in ("running", "countdown"):
             raise RuntimeError("Prima ferma la partita in corso")
         if not self.muse.connected:
             raise RuntimeError("Il Muse non è connesso")
         self.profile = self.profiles.get_or_create(profile_name)
-        self.calibration = CalibrationSession(self.cfg, self.simulated)
+        quick = quick and bool(self.profile.calibration)    # la rapida serve solo se c'è già una completa
+        self.calibration = CalibrationSession(self.cfg, self.simulated, quick=quick)
         self.recorder = SessionRecorder(self.cfg.data_path, "calibration", "", self.profile.slug)
         self.muse.add_listener(self.recorder.on_chunk)
         self.extractor = FeatureExtractor(self.cfg)   # niente vecchia calibrazione durante la misura
@@ -190,9 +199,10 @@ class Engine:
             await car.stop()
         self.state = "calibrating"
         self._script_t = 0.0
-        self.message = f"Calibrazione di {self.profile.name}: segui le istruzioni."
+        self.message = (f"Calibrazione rapida di {self.profile.name}: rilassati, poi conta all'indietro." if quick
+                        else f"Calibrazione di {self.profile.name}: segui le istruzioni.")
         return {"phases": self.calibration.progress(time.monotonic())["phases"],
-                "total_s": round(self.calibration.total_s, 1)}
+                "total_s": round(sum(p[3] for p in self.calibration.phases), 1), "quick": quick}
 
     async def _tick_calibration(self, f: Features | None, now: float) -> None:
         cal = self.calibration
@@ -205,6 +215,13 @@ class Engine:
             self._push_event(now, "phase", detail=changed)
         if cal.done:
             prof = cal.compute()
+            if cal.quick and self.profile.calibration:
+                # rapida: aggiorna concentrazione, relax e battito; blink, mascella e testa restano
+                new = prof.to_dict()
+                merged = {**self.profile.calibration,
+                          **{k: new[k] for k in ("focus_log", "alpha_log", "hr", "rmssd", "emg_baseline") if new.get(k)},
+                          "quick_at": new["created"], "notes": new["notes"]}
+                prof = CalibrationProfile.from_dict(merged)
             self.profile.calibration = prof.to_dict()
             self.profiles.save(self.profile)
             self.extractor = FeatureExtractor(self.cfg, prof)
@@ -271,7 +288,14 @@ class Engine:
             self.profile = self.profiles.get_or_create(profile_name)
         cal = self.profile.calibration_profile if self.profile else None
         self.extractor = FeatureExtractor(self.cfg, cal)
-        self.controller = MindController(self.cfg, self.extractor)
+        gcfg = self.cfg
+        self._level_before = None
+        if self.cfg.game.progressive and self.profile:
+            gcfg = copy.deepcopy(self.cfg)
+            gcfg.control.max_speed = max(level_max_speed(self.cfg.control.max_speed, self.profile.level), gcfg.control.min_speed + 50)
+            self._level_before = self.profile.level
+        self.controller = MindController(gcfg, self.extractor)
+        self._battery_warned = False
         warn = "" if cal else " (giocatore non calibrato: uso una scala automatica)"
         # pista e giri ripartono da zero
         for car in self.cars:
@@ -325,6 +349,11 @@ class Engine:
             await self.ai_driver.update(now, self.player.state.lane_index)
         for e in out.events:
             self._push_event(now, e)
+        mv = self.player.state.battery_mv
+        if mv and mv < self.cfg.game.low_battery_mv and not getattr(self, "_battery_warned", False):
+            self._battery_warned = True
+            self._push_event(now, "battery_low", detail=f"{mv / 1000:.2f} V")
+            self.message = f"Batteria della macchinina scarica ({mv / 1000:.2f} V): mettila in carica dopo la partita."
         if f:
             self.recorder.add_row(self._row(f, "game", now, out))
         if self.mode.check_finished(now, self):
@@ -424,6 +453,15 @@ class Engine:
             rep = build_report(load_session(sdir), self.cfg.muse.notch_hz)
             summ = make_summary(rep)
             who = summ.get("profile")
+            if rep.get("kind") == "game" and who and getattr(self, "_level_before", None) is not None and self.profile:
+                lv = self._update_level(summ)
+                rep["level"] = lv
+                if lv["after"] != lv["before"]:
+                    rep["insights"].append(f"Sali al livello {lv['after']}: la velocità massima aumenta." if lv["after"] > lv["before"]
+                                           else f"Torni al livello {lv['after']}: velocità più bassa per riprendere il controllo.")
+                self._level_before = None
+            if (summ.get("events") or {}).get("battery_low"):
+                rep["insights"].append("La batteria della macchinina si è scaricata durante la partita: le ultime velocità possono essere più basse.")
             if rep.get("kind") == "game" and who:
                 # confronto con le partite precedenti della stessa persona
                 prev = [x for x in person_sessions(self.cfg.data_path, who)
@@ -596,8 +634,44 @@ class Engine:
                             "score": m.get("score"), "has_report": (d / "report.json").exists()})
         return out
 
+    def _update_level(self, summ: dict) -> dict:
+        """Dopo una partita di almeno 30 s: sali se la macchinina ti seguiva e sei stato concentrato, scendi se era fuori controllo."""
+        before = self.profile.level or 1
+        after = before
+        if (summ.get("duration_s") or 0) >= 30:
+            corr, high, sig = summ.get("focus_speed_corr"), summ.get("focus_high_pct") or 0, summ.get("signal_good_pct") or 0
+            if (corr or 0) >= 0.5 and high >= 25 and sig >= 80:
+                after = min(LEVEL_MAX, before + 1)
+            elif corr is not None and corr < 0.15 and before > 1:
+                after = before - 1
+        self.profile.level = after
+        self.profiles.save(self.profile)
+        return {"before": before, "after": after}
+
+    def leaderboard(self) -> list[dict]:
+        """Classifiche di tutti i giocatori."""
+        rows = []
+        for p in self.profiles.list():
+            h = person_history(self.cfg.data_path, p["name"])
+            if h["stats"]["games"]:
+                rows.append({"name": p["name"], "level": (self.profiles.get(p["slug"]).level if self.profiles.get(p["slug"]) else 1), **h["stats"]})
+        cats = [("Giro migliore", "best_lap", True, "s"), ("Miglior cronometro", "best_time_trial", True, "s"),
+                ("Miglior concentrazione media", "best_focus_mean", False, ""), ("Focus continuo più lungo", "best_focus_streak_s", False, "s"),
+                ("Controllo medio", "control", False, ""), ("Duelli vinti", "duel_wins", False, ""), ("Livello", "level", False, ""),
+                ("Partite", "games", False, ""), ("Tempo in pista", "time_s", False, "s")]
+        out = []
+        for label, key, lower, unit in cats:
+            r = [x for x in rows if x.get(key)]
+            r.sort(key=lambda x: x[key], reverse=not lower)
+            if r:
+                out.append({"label": label, "unit": unit, "rows": [{"name": x["name"], "value": x[key]} for x in r[:5]]})
+        return out
+
     def history(self, name: str) -> dict:
-        return person_history(self.cfg.data_path, name)
+        h = person_history(self.cfg.data_path, name)
+        prof = self.profiles.get(name)
+        h["level"] = prof.level if prof else 1
+        return h
 
     def delete_session(self, sid: str) -> bool:
         import shutil

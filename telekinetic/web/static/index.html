@@ -72,6 +72,10 @@
           <button class="secondary" id="stopGame">Ferma</button>
         </div>
         <p class="mode-desc" id="modeDesc"></p>
+        <div class="row opts">
+          <label class="check"><input type="checkbox" id="quickCal"> Calibrazione rapida (20 s) prima di partire</label>
+          <label class="check"><input type="checkbox" id="voiceOn"> Telecronaca vocale</label>
+        </div>
         <datalist id="profileList"></datalist>
       </div>
 
@@ -158,6 +162,7 @@
         <label class="field">Sessione <select id="sessionSel"></select></label>
         <button class="secondary" id="reloadSessions">Aggiorna elenco</button>
         <button class="secondary" id="exportMl">Esporta dati per ML</button>
+        <button class="secondary" id="printReport">Stampa o salva in PDF</button>
       </div>
       <div id="reportBody" class="report-grid">
         <p class="empty span-12">Nessuna sessione ancora. Fai una calibrazione o una partita: il report compare qui.</p>
@@ -169,6 +174,7 @@
       <div class="report-head">
         <label class="field">Giocatore <select id="historySel"></select></label>
         <button class="secondary" id="reloadHistory">Aggiorna</button>
+        <a class="secondary button-link" href="/api/backup" download>Scarica il backup di tutti i dati</a>
       </div>
       <div id="historyBody" class="report-grid">
         <p class="empty span-12">Nessuna partita ancora. Gioca una partita col tuo nome: lo storico compare qui.</p>

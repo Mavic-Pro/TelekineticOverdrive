@@ -269,3 +269,16 @@ input[type="range"] { width: 100%; accent-color: var(--ink); }
 button.small { padding: 4px 10px; font-size: 13px; }
 #tab-history table td { white-space: nowrap; }
 #tab-history .panel.span-12:last-child { overflow-x: auto; }
+
+.opts { margin-top: 10px; gap: 18px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.button-link { display: inline-flex; align-items: center; padding: 8px 14px; border: 1px solid currentColor; border-radius: 8px; text-decoration: none; color: inherit; font-size: 14px; }
+.board { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.board ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.board li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+@media print {
+  header, nav, .report-head, #message, .estop { display: none !important; }
+  body { background: #fff !important; }
+  .panel { break-inside: avoid; box-shadow: none !important; }
+  #tab-race, #tab-cal, #tab-history, #tab-sim { display: none !important; }
+}
