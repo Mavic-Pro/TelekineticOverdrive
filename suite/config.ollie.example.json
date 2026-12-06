@@ -1,0 +1,8 @@
+{
+  "drive": { "max_speed": 0.35, "mode": "focus", "steer_dps": 90 },
+  "muse": { "notch_hz": 50, "tilt_invert": false },
+  "players": [
+    { "name": "Mattia", "muse": "auto", "ollie": "auto" },
+    { "name": "Giulia", "muse": "auto", "ollie": "auto", "mode": "calm" }
+  ]
+}

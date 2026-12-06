@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1116">
+<title>Telekinetic</title>
+<link rel="stylesheet" href="css/app.css">
+<style>:root { --accent: #a78bfa; --accent2: #fbbf24; }</style>
+</head>
+<body class="launcher">
+<main class="home">
+  <h1 class="brand">Telekinetic</h1>
+  <p class="tag" data-i18n>Guida un robot con la mente, con la fascia Muse. Scegli il gioco:</p>
+  <nav class="games">
+    <a class="game" href="ollie.html" data-game="ollie" style="--g:#2dd4bf">
+      <img src="img/icona-ollie.png" alt="">
+      <b>Telekinetic Ollie</b>
+      <span data-i18n>Sphero Ollie sul pavimento: la testa sterza, la mente accelera.</span>
+    </a>
+    <a class="game" href="overdrive.html" data-game="overdrive" style="--g:#f87171">
+      <img src="img/icona-overdrive.png" alt="">
+      <b>Telekinetic Overdrive</b>
+      <span data-i18n>Macchinine Anki Overdrive in pista: la mente accelera, la testa cambia corsia.</span>
+    </a>
+  </nav>
+  <p class="foot"><span data-i18n>Uno o due giocatori · Libera, Gara, Zen, Resistenza del focus</span><span class="foot-r"><button class="lang" id="guide" data-i18n>Guida ai comandi</button><button class="lang" id="lang">English</button></span></p>
+</main>
+<script src="js/vendor/native.js"></script>
+<script type="module" src="js/launcher.js"></script>
+</body>
+</html>
