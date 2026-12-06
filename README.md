@@ -9,6 +9,46 @@ dashboard web, che puoi aprire anche dal telefono.
 C'è un **simulatore completo** sia del Muse sia della pista, così puoi provare tutto
 anche senza hardware.
 
+## ⬇️ Scarica e gioca
+
+Non serve installare Python: scarichi un file e giochi. **Telekinetic** contiene **Telekinetic Ollie** e **Telekinetic Overdrive**, con gli stessi comandi con la mente, le stesse modalità e il gioco a uno o due giocatori.
+
+| | Download | Per cosa |
+|---|---|---|
+| 🪟 **Windows** | [**Telekinetic.exe**](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/Telekinetic.exe) (101 MB) | interfaccia grafica: doppio clic e giochi |
+| 📱 **Android** | [**Telekinetic.apk**](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/Telekinetic.apk) (5 MB) | i due giochi sul telefono, Android 7 o successivo |
+| ⌨️ Windows, riga di comando | [telekinetic-cli.exe](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/telekinetic-cli.exe) (101 MB) | gli stessi comandi da terminale |
+
+Tutti i file e le note di versione sono nella pagina [**Releases**](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest).
+
+- **Windows**: al primo avvio SmartScreen può avvisare che l'app non è firmata. Fai clic su *Ulteriori informazioni → Esegui comunque*.
+- **Android**: apri l'APK sul telefono e consenti l'installazione da *origini sconosciute* (l'app è firmata con la chiave di debug). Concedi i permessi Bluetooth e posizione quando li chiede.
+- Prima di giocare **scollega la fascia Muse e il robot o la macchinina dalle app del telefono**: un dispositivo Bluetooth LE accetta una sola connessione.
+
+### Come si gioca
+
+1. Scegli il gioco, **1 o 2 giocatori** e la modalità (*Libera*, *Gara*, *Zen*, *Resistenza del focus*, e con Overdrive anche il *Duello contro l'IA*).
+2. Premi **▶ GIOCA**: il programma cerca da solo fasce Muse, robot e macchinine e li collega. Senza hardware spunta *Senza hardware* e giochi col simulatore.
+3. La partita si apre da sola, senza scrivere indirizzi. Un **codice QR** porta il cruscotto sul telefono.
+
+![La finestra principale di Telekinetic](docs/telekinetic/gui.png)
+
+### I comandi con la mente
+
+Al primo avvio una guida a slide spiega i comandi telecinetici (si può disattivare e riaprire da *❓ Come si gioca*).
+
+| Telekinetic Ollie | Telekinetic Overdrive |
+|---|---|
+| ![Comandi con la mente di Ollie](docs/telekinetic/guida-ollie.png) | ![Comandi con la mente di Overdrive](docs/telekinetic/guida-overdrive.png) |
+
+Durante la partita vedi in tempo reale concentrazione, calma, velocità, agitazione e battito di ogni giocatore:
+
+| Partita con Ollie | Cruscotto di Overdrive |
+|---|---|
+| ![Finestra di gioco di Ollie](docs/telekinetic/partita-ollie.png) | ![Cruscotto di gara di Overdrive](docs/telekinetic/cruscotto-overdrive.png) |
+
+Il codice sorgente del pacchetto unico (interfaccia grafica, riga di comando, app Android e script per creare exe e APK) è nella cartella [`suite/`](suite/), con la sua [guida completa](suite/README.md). Le sezioni qui sotto descrivono il programma originale di questa repository.
+
 ## Come si guida
 
 | Cosa fai | Cosa misura il Muse | Cosa fa la macchinina |
@@ -30,7 +70,7 @@ azzurro col cruise control.
 
 ## App Android
 
-Nella cartella [`app/`](app/) c'è anche un'**app Android** con menu grafico. Tutto è dentro l'APK, senza sito e senza Python: il telefono si collega direttamente al Muse (2 o 2016) e alle macchinine, con due giocatori, calibrazione, simulatore, gara, report a fine partita e storico per persona (con esportazione JSON e CSV). Le istruzioni per generare l'APK sono in [`app/README.md`](app/README.md).
+L'app Android pronta è [**Telekinetic.apk**](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/Telekinetic.apk): contiene Ollie e Overdrive insieme, con la guida ai comandi, due giocatori, tutte le modalità, calibrazione, simulatore, report e storico. Il suo codice è in [`suite/android-app/`](suite/android-app/). Nella cartella [`app/`](app/) resta l'app originale dedicata solo a questo gioco, con le istruzioni in [`app/README.md`](app/README.md).
 
 ## Avvio rapido (simulatore)
 

@@ -9,11 +9,15 @@ Entrambi funzionano anche **senza hardware**, con il simulatore.
 
 ## Eseguibili
 
+Si scaricano dalla pagina *Releases* di [TelekineticOllie](https://github.com/Mavic-Pro/TelekineticOllie/releases/latest) o di [TelekineticOverdrive](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest): i file sono gli stessi.
+
 | File | Cosa fa |
 |---|---|
-| `dist/Telekinetic.exe` | Windows, interfaccia grafica: doppio clic e parti |
-| `dist/telekinetic-cli.exe` | Windows, gli stessi comandi da riga di comando |
-| `dist/Telekinetic.apk` | Android 7 o successivo: i due giochi in un'unica app (vedi `android-app/README.md`) |
+| [`Telekinetic.exe`](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/Telekinetic.exe) | Windows, interfaccia grafica: doppio clic e parti |
+| [`telekinetic-cli.exe`](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/telekinetic-cli.exe) | Windows, gli stessi comandi da riga di comando |
+| [`Telekinetic.apk`](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest/download/Telekinetic.apk) | Android 7 o successivo: i due giochi in un'unica app (vedi `android-app/README.md`) |
+
+Per ricrearli dai sorgenti, i comandi sono più sotto: finiscono in `dist/`.
 
 Non serve Python. Al primo avvio Windows SmartScreen può avvisare che l'app non è firmata: *Ulteriori informazioni → Esegui comunque*. Su Android l'APK va installato consentendo le *origini sconosciute*: è firmato con la chiave di debug.
 

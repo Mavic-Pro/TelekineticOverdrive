@@ -892,7 +892,7 @@ class App(tk.Tk):
             txt = "Fascia simulata e " + ("Ollie finto" if ollie else "pista simulata") + ": puoi provare subito."
         else:
             thing = "il suo robot Sphero" if ollie else "la sua macchinina Anki"
-            txt = ("Accendi la fascia Muse e " + thing.replace("il suo", "il robot").replace("la sua", "la macchinina")
+            txt = ("Accendi la fascia Muse e " + thing.replace("il suo ", "il ").replace("la sua ", "la ")
                    if self.players.get() == 1 else f"Ogni giocatore ha la sua fascia Muse e {thing}")
             txt += ": Gioca li cerca e li collega da solo."
         self.set_status(txt, MUTED)
