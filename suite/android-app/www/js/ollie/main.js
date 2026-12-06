@@ -7,7 +7,7 @@ import EN from './lang-en.js';
 import { $, clamp, store, go, onScreen, onHomeBack, playerCard, simPad, stateColor, Agitation } from '../app/ui.js';
 import { Recorder, renderReports, renderHistory, Levels, recordToBeat, drawPath } from '../app/report.js';
 import { Headband } from '../app/headband.js';
-import { Ollie, isOllieName } from '../engine/sphero.js';
+import { Ollie, isOllieAdvert } from '../engine/sphero.js';
 import { SimOllie } from '../engine/sim-robots.js';
 import { setupHome } from '../app/home.js';
 import { MODE_LABEL, MODE_HINT, ZenScore, Fuel, rank, winnerText, modeMeterHTML, updateModeMeter } from '../app/modes.js';
@@ -82,7 +82,7 @@ cards.forEach((c) => $('#cards').appendChild(c));
 
 const home = setupHome({
   S, slots, rename,
-  robot: { one: 'Ollie', sim: "l'Ollie simulato", many: 'Ollie', thing: "l'Ollie", notFound: '{p}: non ho trovato un Ollie libero.', notConnected: 'Ollie non collegato', isAdvert: (d) => isOllieName(d.name) },
+  robot: { one: 'Ollie', sim: "l'Ollie simulato", many: 'Ollie', thing: "l'Ollie", notFound: "{p}: non ho trovato un Ollie libero. Se dorme (luce spenta) non si fa trovare: mettilo in carica qualche secondo e staccalo, finché si accende la luce, poi cerca di nuovo.", notConnected: 'Ollie non collegato', isAdvert: isOllieAdvert },
   raceHint: 'Gara a tempo: preparate un percorso sul pavimento. Al via partono i cronometri: toccate "arrivato" col vostro nome quando l\'Ollie taglia il traguardo. Vince il tempo più basso.',
   onPlayers: () => cards.forEach((c) => c.render()),
 });

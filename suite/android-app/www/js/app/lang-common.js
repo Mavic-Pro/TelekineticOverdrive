@@ -98,7 +98,7 @@ export default {
   'Tieni la velocità dentro la fascia verde (dal 40% al 70% della velocità massima) fino alla fine del tempo. Punteggio: la percentuale di tempo dentro la fascia.': 'Keep your speed inside the green band (40% to 70% of top speed) until time runs out. Score: the percentage of time inside the band.',
   'Il serbatoio si svuota col tempo, e più in fretta quando il segnale con cui acceleri è basso; la velocità cala col carburante. Quando è vuoto la partita finisce.': 'The tank empties over time, and faster when the signal you accelerate with is low; speed drops with the fuel. When it is empty the game ends.',
   'Cerca e collega fasce e {r}': 'Find and connect headbands and {r}', 'Cerca e collega fascia e {r}': 'Find and connect headband and {r}',
-  'la fascia': 'the headband', '{p}: collego {n}...': '{p}: connecting {n}...',
+  'la fascia': 'the headband', '{p}: collego {n}...': '{p}: connecting {n}...', '{p}: {n} non risponde ({e}), riprovo ({i}/3)...': '{p}: {n} is not answering ({e}), retrying ({i}/3)...',
   "{p}: quel dispositivo è già dell'altro giocatore, scegline un altro.": '{p}: that device already belongs to the other player, pick another one.',
   'Tutto collegato: premi Gioca.': 'Everything connected: press Play.', 'Cerco fasce Muse e {r} qui vicino ({s} s)...': 'Looking for Muse headbands and {r} nearby ({s} s)...',
   'Trovata la fascia {n}': 'Found headband {n}', 'Trovato: {n}': 'Found: {n}',

@@ -12,11 +12,11 @@ class Found:
     cars: list[tuple[str, str]] = field(default_factory=list)
 
 
-async def scan_all(timeout: float = 6.0) -> Found:
+async def scan_all(timeout: float = 8.0) -> Found:
     """Una sola scansione: fasce Muse, robot Sphero (Ollie, BB-8, SPRK+) e macchinine Anki Overdrive."""
     from bleak import BleakScanner
 
-    from .ollie.sphero import NAME_PREFIXES
+    from .ollie.sphero import is_sphero
     from .overdrive.car.protocol import SERVICE_UUID
     seen = await BleakScanner.discover(timeout=timeout, return_adv=True)
     out = Found()
@@ -28,8 +28,8 @@ async def scan_all(timeout: float = 6.0) -> Found:
             cars.append((adv.rssi or -999, address, name or "Anki"))
         elif name.lower().startswith("muse"):
             out.muses.append((address, name))
-        elif name.startswith(NAME_PREFIXES):
-            out.spheros.append((address, name))
+        elif is_sphero(name, uuids):
+            out.spheros.append((address, name or "Ollie"))
     out.cars = [(a, n) for _, a, n in sorted(cars, reverse=True)]
     return out
 

@@ -151,11 +151,12 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "scan":
         from .app import scan
+        from .sphero import WAKE_HINT
         muses, ollies = asyncio.run(scan(args.timeout))
         print("Muse:" if muses else "Nessun Muse trovato (è acceso? non deve essere collegato all'app del telefono).")
         for a, n in muses:
             print(f"  {a}  {n}")
-        print("Ollie:" if ollies else "Nessun Ollie trovato (scuotilo per svegliarlo; non deve essere collegato all'app).")
+        print("Ollie:" if ollies else "Nessun Ollie trovato. " + WAKE_HINT + " Non deve essere collegato all'app del telefono.")
         for a, n in ollies:
             print(f"  {a}  {n}")
         return

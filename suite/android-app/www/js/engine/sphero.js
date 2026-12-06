@@ -19,6 +19,8 @@ export function packet(did, cid, data = [], seq = 0, answer = true) {
 
 /** il nome pubblicizzato è quello di un Ollie (o di un robot Sphero compatibile)? */
 export const isOllieName = (n) => !!n && /^(2B-|Ollie|BB-|SK-)/i.test(n);
+/** annuncio di un robot Sphero: dal nome oppure dai servizi Sphero (22bb746f-...), se il nome non arriva */
+export const isOllieAdvert = (d) => isOllieName(d.name) || (d.uuids || []).some((u) => String(u).toLowerCase().startsWith('22bb746f'));
 
 export class Ollie {
   constructor() {

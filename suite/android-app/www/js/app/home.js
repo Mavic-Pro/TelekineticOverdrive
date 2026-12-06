@@ -64,8 +64,10 @@ export function setupHome(cfg) {
   async function connectOne(s, kind, dev) {
     const li = log(t('{p}: collego {n}...', { p: pname(s), n: dev ? dev.name || dev.id : what(kind) }));
     let ok = false;
-    if (kind === 'band') ok = await s.hb.connect(dev ? deviceFromId(dev.id, dev.name) : null);
-    else { await s.robot.connect(false, dev ? deviceFromId(dev.id, dev.name) : null); ok = s.robot.connected(); }
+    const d = dev ? deviceFromId(dev.id, dev.name) : null;
+    if (d) d.onRetry = (n, e) => { li.textContent = t('{p}: {n} non risponde ({e}), riprovo ({i}/3)...', { p: pname(s), n: dev.name || dev.id, e: e?.message || e, i: n + 1 }); };
+    if (kind === 'band') ok = await s.hb.connect(d);
+    else { await s.robot.connect(false, d); ok = s.robot.connected(); }
     // nel browser si sceglie dall'elenco: se è lo stesso dispositivo dell'altro giocatore, lo rifiuto
     if (ok && !dev) {
       const id = kind === 'band' ? s.hb.id : s.robot.id();

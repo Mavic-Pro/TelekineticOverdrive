@@ -10,7 +10,7 @@ const full = (u) => (typeof u === 'number' ? N.numberToUUID(u) : String(u).toLow
 const toDV = (v) => (v instanceof DataView ? v : v instanceof ArrayBuffer ? new DataView(v) : new DataView(v.buffer, v.byteOffset, v.byteLength));
 
 class Char {
-  constructor(dev, svc, uuid) { this.dev = dev; this.svc = svc; this.uuid = uuid; this.value = null; this.listeners = []; }
+  constructor(dev, svc, uuid, props = {}) { this.dev = dev; this.svc = svc; this.uuid = uuid; this.props = props || {}; this.value = null; this.listeners = []; }
   addEventListener(type, fn) { if (type === 'characteristicvaluechanged') this.listeners.push(fn); }
   removeEventListener(type, fn) { this.listeners = this.listeners.filter((f) => f !== fn); }
   async startNotifications() {
@@ -21,18 +21,24 @@ class Char {
     return this;
   }
   async stopNotifications() { await N.BleClient.stopNotifications(this.dev.id, this.svc, this.uuid); return this; }
-  writeValue(v) { return N.BleClient.write(this.dev.id, this.svc, this.uuid, toDV(v)); }
+  // come il Web Bluetooth: con risposta se la caratteristica la prevede, altrimenti senza
+  // (chiedere una risposta a chi non la dà fa restare appesa la scrittura fino al timeout)
+  writeValue(v) {
+    const p = this.props;
+    if (p.writeWithoutResponse && !p.write) return this.writeValueWithoutResponse(v);
+    return N.BleClient.write(this.dev.id, this.svc, this.uuid, toDV(v));
+  }
   writeValueWithResponse(v) { return this.writeValue(v); }
   writeValueWithoutResponse(v) { return N.BleClient.writeWithoutResponse(this.dev.id, this.svc, this.uuid, toDV(v)); }
 }
 
 class Service {
-  constructor(dev, info) { this.dev = dev; this.uuid = info.uuid; this.chars = new Set(info.characteristics.map((c) => c.uuid.toLowerCase())); }
+  constructor(dev, info) { this.dev = dev; this.uuid = info.uuid; this.chars = new Map(info.characteristics.map((c) => [c.uuid.toLowerCase(), c.properties || {}])); }
   async getCharacteristic(uuid) {
     const u = full(uuid);
     // come il Web Bluetooth: se la caratteristica non c'è, errore (così il Muse 2016 senza PPG viene riconosciuto)
     if (!this.chars.has(u)) throw new DOMException(`Caratteristica ${u} assente`, 'NotFoundError');
-    return new Char(this.dev, this.uuid, u);
+    return new Char(this.dev, this.uuid, u, this.chars.get(u));
   }
 }
 
@@ -43,7 +49,19 @@ class Device {
     this.gatt = {
       connected: false,
       async connect() {
-        await N.BleClient.connect(dev.id, () => { dev.gatt.connected = false; dev.listeners.forEach((fn) => fn({ target: dev })); });
+        // il primo tentativo spesso scade ("Connection timeout"), soprattutto subito dopo la ricerca:
+        // tempo più lungo e fino a tre tentativi
+        const lost = () => { dev.gatt.connected = false; dev.listeners.forEach((fn) => fn({ target: dev })); };
+        let err = null;
+        for (let i = 1; i <= CONNECT_TRIES; i++) {
+          try { await N.BleClient.connect(dev.id, lost, { timeout: CONNECT_MS }); err = null; break; } catch (e) {
+            err = e;
+            try { await N.BleClient.disconnect(dev.id); } catch { /* */ }
+            dev.onRetry?.(i, e);
+            if (i < CONNECT_TRIES) await sleep(1500);
+          }
+        }
+        if (err) throw new Error(`${dev.name || dev.id}: non risponde dopo ${CONNECT_TRIES} tentativi (${err?.message || err})`);
         dev.gatt.connected = true;
         dev.services = null;
         return dev.gatt;
@@ -60,6 +78,9 @@ class Device {
   }
   addEventListener(type, fn) { if (type === 'gattserverdisconnected') this.listeners.push(fn); }
 }
+
+const CONNECT_MS = 20000, CONNECT_TRIES = 3;
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
 let ready = null;
 const init = () => (ready ||= N.BleClient.initialize({ androidNeverForLocation: true }));
@@ -94,16 +115,27 @@ export async function scanDevices(ms = 7000, onFound = () => {}) {
   const seen = new Map();
   if (!isNative) return [];
   await init();
-  await N.BleClient.requestLEScan({ allowDuplicates: false }, (r) => {
+  // allowDuplicates: true perché molti robot (l'Ollie per primo) mettono il nome solo nella "scan response":
+  // il primo annuncio arriva senza nome e senza servizi, e con i duplicati spenti non ne arriverebbero altri
+  await N.BleClient.requestLEScan({ allowDuplicates: true }, (r) => {
     const d = r?.device;
     if (!d?.deviceId) return;
-    const name = d.name || r.localName || '', old = seen.get(d.deviceId);
-    if (old) { if (!old.name && name) { old.name = name; onFound(old); } return; }
-    const x = { id: d.deviceId, name, uuids: (r.uuids || []).map((u) => String(u).toLowerCase()), rssi: r.rssi ?? -100 };
+    const name = d.name || r.localName || '', uuids = (r.uuids || []).map((u) => String(u).toLowerCase());
+    const old = seen.get(d.deviceId);
+    if (old) {
+      let changed = false;
+      if (!old.name && name) { old.name = name; changed = true; }
+      for (const u of uuids) if (!old.uuids.includes(u)) { old.uuids.push(u); changed = true; }
+      if (r.rssi != null) old.rssi = Math.max(old.rssi, r.rssi);
+      if (changed) onFound(old);
+      return;
+    }
+    const x = { id: d.deviceId, name, uuids, rssi: r.rssi ?? -100 };
     seen.set(d.deviceId, x); onFound(x);
   });
-  await new Promise((res) => setTimeout(res, ms));
+  await sleep(ms);
   try { await N.BleClient.stopLEScan(); } catch { /* */ }
+  await sleep(600);    // alcuni telefoni non riescono a collegarsi nell'istante in cui la ricerca si ferma
   return [...seen.values()].sort((a, b) => b.rssi - a.rssi);
 }
 

@@ -80,10 +80,9 @@ class BleMuse(MuseSource):
     def stop(self) -> None: ...
 
     async def connect(self) -> None:
-        from bleak import BleakClient
+        from ...ble import connect_client
         self.status = "collegamento..."
-        self.client = BleakClient(self.address, disconnected_callback=self._lost)
-        await self.client.connect()
+        self.client = await connect_client(self.address, self._lost, what="Muse")
         sub = self.client.start_notify
         for c, uuid in enumerate(EEG):
             await sub(uuid, lambda _h, d, c=c: self._eeg(c, d))
@@ -105,7 +104,8 @@ class BleMuse(MuseSource):
         self._ka = asyncio.create_task(self._keepalive())
 
     async def cmd(self, c: str) -> None:
-        await self.client.write_gatt_char(CONTROL, command(c), response=False)
+        from ...ble import write
+        await write(self.client, CONTROL, command(c), prefer_response=False)
 
     async def _keepalive(self) -> None:
         while self.connected:

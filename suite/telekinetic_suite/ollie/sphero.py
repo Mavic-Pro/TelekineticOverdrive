@@ -17,6 +17,16 @@ ANTI_DOS, TX_POWER, WAKE = _u("2bbd"), _u("2bb2"), _u("2bbf")
 COMMANDS, RESPONSES = _u("2ba1"), _u("2ba6")
 DID_CORE, DID_SPHERO = 0x00, 0x02
 NAME_PREFIXES = ("2B-", "Ollie", "BB-", "SK-")
+UUID_PREFIX = "22bb746f"          # servizi Sphero: il robot si riconosce anche se il nome non arriva
+WAKE_HINT = ("Se l'Ollie dorme (luce spenta) non si fa trovare: mettilo in carica qualche secondo e staccalo, "
+             "finché si accende la luce.")
+
+
+def is_sphero(name: str | None, uuids=()) -> bool:
+    """Nome di un robot Sphero compatibile (maiuscole o minuscole) oppure un suo servizio pubblicizzato."""
+    n = (name or "").lower()
+    return n.startswith(tuple(p.lower() for p in NAME_PREFIXES)) or any(
+        str(u).lower().startswith(UUID_PREFIX) for u in (uuids or ()))
 
 
 def packet(did: int, cid: int, data: list[int] | bytes = (), seq: int = 0, answer: bool = True) -> bytes:
@@ -42,14 +52,17 @@ class Ollie:
         self.battery: dict | None = None      # {"state": "ok"|"low"|"critical"|"charging", "volts": 3.9}
 
     async def connect(self) -> None:
-        if self.client is None:
-            from bleak import BleakClient
-            self.client = BleakClient(self.address, disconnected_callback=self._lost)
+        from ..ble import connect_client, write
         self.status = "collegamento..."
-        await self.client.connect()
-        await self.client.write_gatt_char(ANTI_DOS, b"011i3", response=True)
-        await self.client.write_gatt_char(TX_POWER, bytes([7]), response=True)
-        await self.client.write_gatt_char(WAKE, bytes([1]), response=True)
+        if self.client is None:
+            self.client = await connect_client(self.address, self._lost, what=self.name)
+        elif not getattr(self.client, "is_connected", False):
+            await self.client.connect()
+        # sblocco e risveglio: senza questi tre passi l'Ollie resta addormentato e non obbedisce
+        await write(self.client, ANTI_DOS, b"011i3")
+        await write(self.client, TX_POWER, bytes([7]))
+        await write(self.client, WAKE, bytes([1]))
+        await asyncio.sleep(0.3)
         try:
             await self.client.start_notify(RESPONSES, lambda _h, d: self.on_data(bytes(d)))   # posizione e batteria
         except Exception:

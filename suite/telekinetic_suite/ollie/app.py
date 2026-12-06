@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 from .signal import CalibrationProfile, CalibrationSession, FeatureExtractor
-from .sphero import NAME_PREFIXES, Ollie
+from .sphero import WAKE_HINT, Ollie, is_sphero
 from . import report
 from .voice import Voice
 
@@ -135,17 +135,17 @@ def _sim_calibration(s: "Station", phase: str | None, now: float) -> None:
         src.set_state(jaw_clench=False, head_roll_deg=[-25.0, 0.0, 25.0, 0.0][int(now) % 4])
 
 
-async def scan(timeout: float = 6.0) -> tuple[list, list]:
+async def scan(timeout: float = 8.0) -> tuple[list, list]:
     """Cerca fasce Muse e robot Sphero vicini. Restituisce (muse, ollie) come liste di (indirizzo, nome)."""
     from bleak import BleakScanner
-    found = await BleakScanner.discover(timeout=timeout)
+    found = await BleakScanner.discover(timeout=timeout, return_adv=True)
     muses, ollies = [], []
-    for d in found:
-        name = d.name or ""
+    for address, (d, adv) in found.items():
+        name = d.name or adv.local_name or ""
         if name.lower().startswith("muse"):
-            muses.append((d.address, name))
-        elif name.startswith(NAME_PREFIXES):
-            ollies.append((d.address, name))
+            muses.append((address, name))
+        elif is_sphero(name, adv.service_uuids):
+            ollies.append((address, name or "Ollie"))
     return muses, ollies
 
 
@@ -181,7 +181,7 @@ async def build(cfg: Config, log=print, recalibrate: bool = False) -> list[Stati
             addr, name = p.ollie, "Ollie"
             if addr == "auto":
                 if not ollies:
-                    raise SystemExit(f"{p.name}: nessun Ollie trovato. È acceso (scuotilo per svegliarlo) e lontano dall'app?")
+                    raise SystemExit(f"{p.name}: nessun Ollie trovato. " + WAKE_HINT + " Non deve essere collegato all'app del telefono.")
                 addr, name = ollies.pop(0)
             ollie = Ollie(addr, name)
             log(f"{p.name}: collego {name} {addr}...")

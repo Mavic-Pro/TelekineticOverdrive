@@ -55,6 +55,6 @@ export default {
   'Concentrazione (o calma, se in "Accelera con" hai scelto calma): velocità. A riposo l\'Ollie sta fermo.': 'Focus (or calm, if you picked calm in "Accelerate with"): speed. At rest the Ollie stays still.',
   'Gara a tempo: preparate un percorso sul pavimento. Al via partono i cronometri: toccate "arrivato" col vostro nome quando l\'Ollie taglia il traguardo. Vince il tempo più basso.': 'Time trial: lay out a course on the floor. The timers start at the signal: tap "finished" with your name when your Ollie crosses the line. Lowest time wins.',
   'Prima del via potete muovervi liberamente e fare la mira.': 'Before the start you can move freely and aim.',
-  '{p}: non ho trovato un Ollie libero.': '{p}: no free Ollie found.', "l'Ollie": 'the Ollie', 'tempo più basso al traguardo': 'lowest time to the finish',
+  "{p}: non ho trovato un Ollie libero. Se dorme (luce spenta) non si fa trovare: mettilo in carica qualche secondo e staccalo, finché si accende la luce, poi cerca di nuovo.": '{p}: no free Ollie found. A sleeping Ollie (light off) cannot be found: put it on the charger for a few seconds and take it off until the light comes on, then search again.', "l'Ollie": 'the Ollie', 'tempo più basso al traguardo': 'lowest time to the finish',
   'più strada con un serbatoio': 'furthest on one tank', 'Serbatoio vuoto: {d} m': 'Tank empty: {d} m', 'Strada: {d} m': 'Distance: {d} m', Modalità: 'Mode', Modalita: 'Mode',
 };

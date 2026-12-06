@@ -28,6 +28,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from .paths import data_home, open_app_window, open_path, resource
+from .ollie.sphero import WAKE_HINT
 
 # ------------------------------------------------------------------------------------------------ colori
 BG, PANEL, CARD, LINE = "#14161c", "#1c1f27", "#242833", "#323745"
@@ -661,7 +662,7 @@ class Advanced(ttk.Frame):
         for w in self.ai_w:
             w.grid() if show_ai else w.grid_remove()
         if ollie:
-            hint = ("Scuoti l'Ollie per svegliarlo. Fascia e robot non devono essere collegati all'app del telefono.")
+            hint = (WAKE_HINT + " Fascia e robot non devono essere collegati all'app del telefono.")
         else:
             hint = ("Togli le macchinine dal caricatore e mettile sulla pista. L'avversaria IA serve solo per il Duello; "
                     "con la Gara a due ogni giocatore ha la sua macchinina.")
@@ -1004,7 +1005,7 @@ class App(tk.Tk):
                 missing.append(f"{'il robot' if ollie else 'la macchinina'} di {name}")
         if missing:
             tips = ("Accendi la fascia (non deve essere collegata all'app del telefono)"
-                    + (" e scuoti l'Ollie per svegliarlo." if ollie else " e togli la macchinina dal caricatore."))
+                    + (". " + WAKE_HINT if ollie else " e togli la macchinina dal caricatore."))
             ans = messagebox.askyesnocancel(
                 "Dispositivi non trovati",
                 "Non ho trovato " + ", ".join(missing) + ".\n\n" + tips + "\n\n"
