@@ -1,0 +1,6 @@
+{
+  "muse": {"source": "brainflow", "board": "muse2", "notch_hz": 50},
+  "car": {"source": "ble", "address": ""},
+  "control": {"min_speed": 250, "max_speed": 900, "lane_invert": false},
+  "game": {"laps": 5, "ai_difficulty": 0.6}
+}

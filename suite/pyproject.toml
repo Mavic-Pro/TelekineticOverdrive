@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telekinetic"
+version = "1.0.0"
+description = "Telekinetic Ollie e Telekinetic Overdrive in un unico pacchetto: guida uno Sphero Ollie o una Anki Overdrive con la mente (fascia Muse), con interfaccia grafica."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "bleak>=0.22",
+    "fastapi>=0.110,<0.129",
+    "uvicorn[standard]>=0.27",
+    "qrcode>=7.4",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+muse = ["brainflow>=5.10"]
+lsl = ["pylsl>=1.16"]
+voce = ["pyttsx3>=2.90"]
+all = ["brainflow>=5.10", "pylsl>=1.16", "pyttsx3>=2.90"]
+dev = ["pytest>=8", "pytest-timeout>=2.2", "httpx>=0.27"]
+build = ["pyinstaller>=6.5"]
+
+[project.scripts]
+telekinetic = "telekinetic_suite.cli:main"
+
+[project.gui-scripts]
+telekinetic-gui = "telekinetic_suite.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["telekinetic_suite*"]
+
+[tool.setuptools.package-data]
+"telekinetic_suite" = ["*.png"]
+"telekinetic_suite.overdrive.web" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

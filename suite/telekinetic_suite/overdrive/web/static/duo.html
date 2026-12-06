@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gara a due · TelekineticOverdrive</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d2a44'/%3E%3Cpath d='M4 20 L10 20 L13 9 L17 25 L20 14 L22 20 L28 20' stroke='%23d7263d' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="static/style.css">
+  <style>
+    :root { --p1: #d7263d; --p2: #1b6fa8; }
+    .duo-setup { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; }
+    .duo-setup label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+    .duo-setup input, .duo-setup select {
+      font: 500 15px var(--body); padding: 7px 9px; border: 1px solid var(--grid-strong);
+      border-radius: var(--radius-ctl); background: #fff; color: var(--ink); min-width: 150px;
+    }
+    .duo-setup input.p1 { border-left: 5px solid var(--p1); }
+    .duo-setup input.p2 { border-left: 5px solid var(--p2); }
+    .btn { font: 700 16px var(--num); letter-spacing: .03em; border: 0; border-radius: var(--radius-ctl);
+      padding: 10px 18px; cursor: pointer; background: var(--ink); color: #fff; }
+    .btn.go { background: var(--ok); font-size: 18px; padding: 10px 26px; }
+    .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--grid-strong); }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .duo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    @media (max-width: 900px) { .duo-grid { grid-template-columns: 1fr; } }
+    .pcard { border-top: 6px solid var(--p1); position: relative; }
+    .pcard.p2 { border-top-color: var(--p2); }
+    .pcard.win { box-shadow: 0 0 0 3px var(--beta); }
+    .phead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .phead h2 { margin: 0; font-size: 28px; }
+    .phead .who { color: var(--ink-2); font-size: 14px; }
+    .phead a { margin-left: auto; font-size: 14px; color: var(--ink); }
+    .devs { display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); margin: 6px 0 10px; flex-wrap: wrap; }
+    .row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; }
+    .lapbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .lapbox div { background: var(--paper); border: 1px solid var(--grid); border-radius: var(--radius-ctl); padding: 6px 8px; }
+    .lapbox label { display: block; font-size: 12px; color: var(--ink-2); }
+    .lapbox b { font: 600 24px var(--num); font-variant-numeric: tabular-nums; }
+    .pmsg { margin: 10px 0 0; font-size: 14px; min-height: 2.6em; }
+    .evs { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+    .banner { text-align: center; font: 700 42px var(--num); margin: 14px 0 0; padding: 10px; border-radius: var(--radius-panel); }
+    .banner.count { background: var(--ink); color: #fff; font-size: 64px; }
+    .banner.result { background: var(--beta); color: var(--ink); }
+    .banner[hidden] { display: none; }
+    .track-strip { position: relative; height: 54px; background: var(--paper); border: 1px solid var(--grid);
+      border-radius: var(--radius-ctl); margin-top: 14px; overflow: hidden; }
+    .track-strip .car { position: absolute; top: 6px; width: 22px; height: 18px; border-radius: 4px; transform: translateX(-50%);
+      transition: left .2s linear; color: #fff; font: 700 12px var(--num); text-align: center; line-height: 18px; }
+    .track-strip .car.p2 { top: 30px; }
+    .track-strip .line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--grid-strong); }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <h1 class="brand">Telekinetic<span>Overdrive</span><small class="player-label">gara a due</small></h1>
+    <div class="spacer"></div>
+    <div class="devices"><span><i class="dot" id="liveDot"></i>Live</span></div>
+    <button class="estop" id="estop" title="Ferma subito tutte e due le macchinine (tasto Esc)">STOP</button>
+  </header>
+  <p class="message" id="message" aria-live="polite">Ognuno indossa la sua fascia. Calibra ogni giocatore dalla sua dashboard, poi scegliete la modalità e premete Via.</p>
+
+  <main>
+    <section class="panel">
+      <div class="duo-setup">
+        <label>Giocatore 1<input id="name1" class="p1" list="people" value="Giocatore 1" autocomplete="off"></label>
+        <label>Giocatore 2<input id="name2" class="p2" list="people" value="Giocatore 2" autocomplete="off"></label>
+        <label>Modalità<select id="mode"></select></label>
+        <label>Accelera con<select id="drive"><option value="focus">la concentrazione</option><option value="calm">la calma</option></select></label>
+        <label>Giri<input id="laps" type="number" min="1" max="50" value="5" style="min-width:70px;width:80px"></label>
+        <button class="btn go" id="go">Via!</button>
+        <button class="btn ghost" id="stop">Ferma la gara</button>
+      </div>
+      <datalist id="people"></datalist>
+      <p class="hint" id="modeDesc"></p>
+      <div class="banner count" id="count" hidden></div>
+      <div class="banner result" id="result" hidden></div>
+      <div class="track-strip" id="strip" title="Posizione nel giro">
+        <div class="line" style="left:0"></div>
+        <div class="car" id="car1" style="left:3%;background:var(--p1)">1</div>
+        <div class="car p2" id="car2" style="left:3%;background:var(--p2)">2</div>
+      </div>
+    </section>
+
+    <div class="duo-grid" id="grid"></div>
+  </main>
+
+  <template id="cardTpl">
+    <section class="panel pcard">
+      <div class="phead">
+        <h2 data-k="label"></h2><span class="who" data-k="who"></span>
+        <a data-k="link" href="#">Dashboard completa: calibrazione, simulatore, report &rarr;</a>
+      </div>
+      <div class="devs"><span><i class="dot" data-k="museDot"></i><span data-k="muse"></span></span>
+        <span><i class="dot" data-k="carDot"></i><span data-k="car"></span></span></div>
+      <div class="row">
+        <div class="speedo"><div class="big" data-k="speed">0</div><span class="unit">mm/s</span>
+          <div><span class="state-chip" data-k="chip">fermo</span></div></div>
+        <div class="meters" style="margin-top:0">
+          <div class="meter focus"><label>Focus</label><div class="val" data-k="focus">–</div><div class="rail"><b data-k="focusBar"></b></div></div>
+          <div class="meter relax"><label>Relax</label><div class="val" data-k="relax">–</div><div class="rail"><b data-k="relaxBar"></b></div></div>
+          <div class="meter"><label>Battito</label><div class="val" data-k="hr">–</div></div>
+          <div class="meter"><label>Energia turbo</label><div class="val" data-k="energy">–</div></div>
+        </div>
+      </div>
+      <div class="lapbox">
+        <div><label>Giri</label><b data-k="laps">0</b></div>
+        <div><label>Ultimo giro</label><b data-k="last">–</b></div>
+        <div><label>Giro migliore</label><b data-k="best">–</b></div>
+      </div>
+      <p class="pmsg" data-k="msg"></p>
+      <ul class="evs" data-k="evs"></ul>
+    </section>
+  </template>
+
+  <script src="static/duo.js"></script>
+</body>
+</html>

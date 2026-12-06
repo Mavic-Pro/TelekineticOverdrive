@@ -1,0 +1,27 @@
+{
+  "name": "telekinetic-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android Telekinetic: Telekinetic Ollie (Sphero Ollie) e Telekinetic Overdrive (Anki Overdrive) guidati con la fascia Muse, tutto dentro l'APK",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && gradlew assembleDebug",
+    "open": "cap open android",
+    "native-bundle": "esbuild native-entry.js --bundle --format=iife --minify --outfile=www/js/vendor/native.js",
+    "postinstall": "node scripts/jdk-toolchain.js"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "esbuild": "^0.25.0"
+  }
+}

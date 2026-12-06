@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1116">
+<title>Telekinetic Overdrive</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  :root { --accent: #f87171; --accent2: #c4b5fd; --p1: #f87171; --p2: #a78bfa; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .lanes i { height: 14px; border-radius: 4px; background: var(--line); }
+  .lanes i.on { background: var(--c); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+  .chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--line); }
+  .chip.hot { background: #ef4444; } .chip.go { background: #f59e0b; color: #111; } .chip.cool { background: #38bdf8; color: #111; }
+  .laps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .laps b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .laps span { font-size: 12px; color: var(--mute); }
+</style>
+</head>
+<body>
+
+<section data-screen="home" class="home">
+  <div class="topline"><button class="back" id="toLauncher" data-i18n>← Giochi</button></div>
+  <h1 class="brand"><img src="img/icona-overdrive.png" alt="" class="brand-ico">Telekinetic <b>Overdrive</b></h1>
+  <p class="tag" data-i18n>Guida le macchinine Anki Overdrive con la mente: la concentrazione (o la calma) accelera, la testa cambia corsia.</p>
+
+  <div class="step">
+    <h3><span class="n">1</span><span data-i18n>Quanti giocatori?</span></h3>
+    <div class="seg" id="np"><button class="btn ghost" data-np="1" data-i18n>1 giocatore</button><button class="btn ghost" data-np="2" data-i18n>2 giocatori</button></div>
+    <p class="hint" data-i18n>Ogni giocatore ha la sua fascia Muse e la sua macchinina.</p>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">2</span><span data-i18n>Collega</span></h3>
+    <p class="hint" data-i18n>Monta la pista, accendi le fasce Muse e le macchinine (fuori dal caricatore, app Overdrive chiusa), poi tocca il pulsante: l'app le cerca e le collega da sola, una diversa per ogni giocatore.</p>
+    <button class="btn big" id="connect">Cerca e collega</button>
+    <div id="conn-status" class="pstat"></div>
+    <ul id="conn-log" class="clog" hidden></ul>
+    <div id="conn-offer" class="btns"></div>
+    <p class="hint"><a href="#" id="try-sim" data-i18n>Non hai la fascia o la macchinina? Usa il simulatore per quello che manca.</a></p>
+  </div>
+
+  <div class="step">
+    <h3><span class="n">3</span><span data-i18n>Gioca</span></h3>
+    <p class="lbl" data-i18n>Modalità</p>
+    <div class="seg four" id="modes"><button class="btn ghost" data-mode="drive" data-i18n>Libera</button><button class="btn ghost" data-mode="race" data-i18n>Gara</button><button class="btn ghost" data-mode="zen" data-i18n>Zen</button><button class="btn ghost" data-mode="endurance" data-i18n>Resistenza del focus</button><button class="btn ghost" data-mode="duel" data-solo data-i18n>Duello contro l'IA</button></div>
+    <p class="hint" id="mode-desc"></p>
+    <p class="lbl" data-i18n>Accelera con:</p>
+    <div class="seg" id="accel"><button class="btn ghost" data-accel="focus" data-i18n>concentrazione</button><button class="btn ghost" data-accel="calm" data-i18n>calma</button></div>
+    <button class="btn big play-btn" id="playBtn" data-i18n>Gioca</button>
+    <p class="hint" id="play-why"></p>
+  </div>
+
+  <details class="adv" id="adv">
+    <summary data-i18n>Opzioni avanzate</summary>
+    <div class="form">
+      <h4 data-i18n>Giocatori</h4>
+      <label><span data-i18n>Nome del giocatore 1</span><input type="text" id="name0" maxlength="16"><small data-i18n>La calibrazione, lo storico e il livello sono salvati con questo nome.</small></label>
+      <label class="p2only"><span data-i18n>Nome del giocatore 2</span><input type="text" id="name1" maxlength="16"></label>
+      <h4 data-i18n>Scelta dei dispositivi per indirizzo</h4>
+      <p class="hint" data-i18n>Lascia vuoto per usare il primo dispositivo libero trovato. L'indirizzo di ogni dispositivo collegato compare nel riquadro di stato al passo 2 "Collega", dopo il nome.</p>
+      <label><span data-i18n>Giocatore 1: indirizzo della fascia</span><input type="text" id="addr0band" placeholder="00:55:DA:B0:00:00" autocomplete="off"></label>
+      <label><span data-i18n>Giocatore 1: indirizzo della macchinina</span><input type="text" id="addr0robot" placeholder="E0:00:00:00:00:00" autocomplete="off"></label>
+      <label class="p2only"><span data-i18n>Giocatore 2: indirizzo della fascia</span><input type="text" id="addr1band" autocomplete="off"></label>
+      <label class="p2only"><span data-i18n>Giocatore 2: indirizzo della macchinina</span><input type="text" id="addr1robot" autocomplete="off"></label>
+      <h4 data-i18n>Guida</h4>
+      <label><span data-i18n>Velocità minima</span> <b id="min-n"></b><input type="range" id="min" min="0" max="600" step="25"><small data-i18n>In millimetri al secondo. Sotto i 250 alcune auto si fermano in curva.</small></label>
+      <label><span data-i18n>Velocità massima</span> <b id="max-n"></b><input type="range" id="max" min="300" max="1200" step="50"></label>
+      <label class="check"><input type="checkbox" id="laneInvert"> <span data-i18n>Inverti il cambio di corsia (se va dal lato sbagliato)</span></label>
+      <label class="check"><input type="checkbox" id="energy"> <span data-i18n>Il turbo consuma energia (si ricarica restando calmi; se acceleri con la calma, restando concentrati)</span></label>
+      <label class="check"><input type="checkbox" id="uturn"> <span data-i18n>Inversione a U tenendo stretti i denti (sperimentale)</span></label>
+      <label class="check"><input type="checkbox" id="leds"> <span data-i18n>Luci dell'auto dal tuo stato</span></label>
+      <label class="check"><input type="checkbox" id="ghost"> <span data-i18n>Ghost: confronto in diretta col tuo giro migliore</span></label>
+      <h4 data-i18n>Partita</h4>
+      <label class="p1only"><span data-i18n>Avversaria IA (Duello contro l'IA)</span><select id="aiCar"></select><small data-i18n>Automatica: se la ricerca trova una seconda macchinina, guida quella; altrimenti corre una macchinina simulata sulla pista virtuale. La tua macchinina non è mai tra le scelte.</small></label>
+      <label class="p1only"><span data-i18n>Difficoltà dell'IA</span> <b id="aiDiff-n"></b><input type="range" id="aiDiff" min="0" max="100" step="5"></label>
+      <label class="check"><input type="checkbox" id="quickCal"> <span data-i18n>Calibrazione rapida (20 secondi) prima di ogni partita</span></label>
+      <label class="check"><input type="checkbox" id="progressive"> <span data-i18n>Allenamento progressivo: la velocità massima cresce col livello del giocatore</span></label>
+      <label class="check"><input type="checkbox" id="voice"> <span data-i18n>Telecronaca vocale (partenza, giri, arrivi, avvisi)</span></label>
+      <h4 data-i18n>Altro</h4>
+      <div class="btns">
+        <button class="btn ghost" data-go="players" data-i18n>Calibrazione e collegamento manuale</button>
+        <button class="btn ghost" data-go="history" data-i18n>Storico, classifiche e backup</button>
+        <button class="btn ghost" id="lang">English</button>
+      </div>
+    </div>
+  </details>
+
+  <nav class="links"><button class="btn ghost" data-go="history" data-i18n>Storico e report</button><button class="btn ghost" data-go="help" data-i18n>Come si gioca</button></nav>
+</section>
+
+<section data-screen="players" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Calibrazione e collegamento manuale</h2></div>
+  <p class="hint pad" data-i18n>Qui puoi calibrare ogni giocatore (un minuto, consigliato la prima volta) e collegare la fascia o la macchinina scegliendole da un elenco. Il numero di giocatori si sceglie nella pagina iniziale del gioco.</p>
+  <div class="wrap" id="cards"></div>
+</section>
+
+<section data-screen="play" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 id="play-title">Libera</h2></div>
+  <div class="race" id="mode-box">
+    <p class="hint" id="mode-rules"></p>
+    <p class="hint" id="ai-status"></p>
+    <label class="row" id="opt-laps" hidden><span data-i18n>Giri della gara</span> <select id="laps"><option>3</option><option>5</option><option>10</option></select></label>
+    <label class="row" id="opt-zen" hidden><span data-i18n>Durata della partita Zen</span> <select id="zenDur"><option value="60" data-i18n>1 minuto</option><option value="90" data-i18n>1 minuto e mezzo</option><option value="120" data-i18n>2 minuti</option><option value="180" data-i18n>3 minuti</option></select></label>
+    <p class="hint" id="to-beat"></p>
+    <p class="count" id="count"></p>
+    <button class="btn big" id="go" data-i18n>Pronti, partenza, via</button>
+    <ol class="results" id="results"></ol>
+  </div>
+  <div class="play" id="dashes"></div>
+  <div class="stopbar three"><button class="btn danger" id="stop" data-i18n>Ferma tutti</button><button class="btn ghost" id="resume" data-i18n>Riparti</button><button class="btn ghost" id="endGame" data-i18n>Fine e report</button></div>
+</section>
+
+<section data-screen="report" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Menu</button><h2 data-i18n>Report della partita</h2></div>
+  <div class="report" id="report-box"></div>
+</section>
+
+<section data-screen="history" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Storico e report</h2></div>
+  <div class="report" id="history-box"></div>
+</section>
+
+<section data-screen="help" hidden>
+  <div class="bar"><button class="back" data-go="home" data-i18n>Indietro</button><h2 data-i18n>Come si gioca</h2></div>
+  <div class="help">
+    <h3 data-i18n>Prima di giocare</h3>
+    <ol>
+      <li data-i18n>Monta la pista, accendi le auto (fuori dal caricatore) e chiudi l'app Overdrive.</li>
+      <li data-i18n>Nella pagina iniziale del gioco scegli 1 o 2 giocatori e tocca "Cerca e collega": fasce e macchinine vengono trovate e collegate da sole.</li>
+      <li data-i18n>La prima volta calibra ogni giocatore: "Opzioni avanzate" (in fondo alla pagina iniziale) → "Calibrazione e collegamento manuale". Un minuto di relax, concentrazione e gesti, salvato per nome e valido anche per Ollie.</li>
+    </ol>
+    <h3 data-i18n>Modalità</h3>
+    <ul>
+      <li data-i18n>Libera: guidi quanto vuoi; "Fine e report" in basso chiude la partita.</li>
+      <li data-i18n>Gara: chi completa prima i giri scelti (3, 5 o 10, sopra il pulsante del via). I giri si contano da soli.</li>
+      <li data-i18n>Zen: tieni la velocità nella fascia verde (dal 40% al 70% della velocità massima) fino alla fine del tempo. Vince chi ci resta più a lungo.</li>
+      <li data-i18n>Resistenza del focus: il serbatoio si svuota col tempo e più in fretta se il segnale con cui acceleri è basso; la velocità cala col carburante. Vince chi fa più pezzi di pista.</li>
+      <li data-i18n>Duello contro l'IA (solo con un giocatore): sfidi una macchinina guidata dall'IA sugli stessi giri della Gara; chi li finisce prima vince. L'IA resta sempre lontana dalla tua corsia. Se non c'è una seconda macchinina vera, l'IA corre su una pista simulata.</li>
+    </ul>
+    <h3 data-i18n>Comandi</h3>
+    <ul>
+      <li data-i18n>Concentrazione: accelera. Calma: rallenta. (Se in "Accelera con" scegli calma, è il contrario.)</li>
+      <li data-i18n>Testa a destra o a sinistra: cambio di corsia.</li>
+      <li data-i18n>Doppio blink: turbo per due secondi (usa l'energia, che si ricarica restando calmi).</li>
+      <li data-i18n>Stringi i denti: frenata. Tenuti stretti più a lungo: inversione a U.</li>
+      <li data-i18n>Occhi chiusi: cruise control, per al massimo otto secondi.</li>
+      <li data-i18n>Battito alto per qualche secondo: l'auto slitta e perde velocità.</li>
+      <li data-i18n>Se la fascia perde il segnale, l'auto rallenta e poi si ferma da sola.</li>
+    </ul>
+    <h3 data-i18n>Consigli</h3>
+    <ul>
+      <li data-i18n>Inumidisci appena gli elettrodi e sposta i capelli da sotto la fascia.</li>
+      <li data-i18n>Il Muse 2016 funziona, ma senza battito la penalità per lo stress non c'è.</li>
+    </ul>
+  </div>
+</section>
+
+<script src="js/vendor/native.js"></script>
+<script type="module" src="js/overdrive/main.js"></script>
+</body>
+</html>
