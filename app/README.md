@@ -49,7 +49,7 @@ Al primo collegamento l'app chiede il permesso "Dispositivi nelle vicinanze": se
 - `www/js/vendor/native.js` contiene il plugin già impacchettato. Va rigenerato solo se aggiorni i plugin: `npm run native-bundle`.
 - Icone e schermata d'avvio sono in `android/app/src/main/res`.
 
-Stato: provata nel browser col simulatore, con macchinine finte e con un finto plugin Bluetooth (anche nel caso del Muse 2016). Non ancora provata su un telefono vero.
+Stato: ✅ funziona senza problemi.
 
 ---
 

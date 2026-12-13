@@ -7,6 +7,8 @@
 
 Entrambi funzionano anche **senza hardware**, con il simulatore.
 
+**Stato:** ✅ **Overdrive** funziona senza problemi con l'hardware vero. 🚧 **Ollie** è *work in progress* e può avere problemi.
+
 ## Eseguibili
 
 Si scaricano dalla pagina *Releases* di [TelekineticOllie](https://github.com/Mavic-Pro/TelekineticOllie/releases/latest) o di [TelekineticOverdrive](https://github.com/Mavic-Pro/TelekineticOverdrive/releases/latest): i file sono gli stessi.
