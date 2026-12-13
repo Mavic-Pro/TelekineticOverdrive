@@ -24,7 +24,7 @@ from ..signal.calibration import CalibrationProfile
 from ..signal.dsp import BAND_NAMES
 from ..storage import Ghost, ProfileStore, SessionRecorder, layout_key, load_session
 from .ai_driver import AIDriver
-from .controller import MindController
+from .controller import MindController, get_difficulty
 from .modes import create_mode, mode_list
 
 log = logging.getLogger(__name__)
@@ -177,8 +177,13 @@ class Engine:
             if now >= self.countdown_until:
                 self.state = "running"
                 self.mode.on_start(now)
-                self.message = ("Via! Rilassati per accelerare." if self.cfg.control.drive_with == "calm"
-                                else "Via! Concentrati per accelerare.")
+                calm = self.cfg.control.drive_with == "calm"
+                if self.controller.diff.start_drive > 0:
+                    self.message = (f"Via! ({self.controller.diff.label}) "
+                                    + ("Rilassati" if calm else "Concentrati")
+                                    + " per accendere la macchinina, poi tieni duro.")
+                else:
+                    self.message = "Via! Rilassati per accelerare." if calm else "Via! Concentrati per accelerare."
                 self._push_event(now, "start")
             if f and self.recorder:
                 self.recorder.add_row(self._row(f, "countdown", now))
@@ -279,7 +284,7 @@ class Engine:
 
     # ================================================================ partita
     async def start_game(self, mode: str, laps: int | None = None, profile_name: str | None = None,
-                         drive_with: str | None = None) -> dict:
+                         drive_with: str | None = None, difficulty: str | None = None) -> dict:
         if self.state in ("running", "countdown", "calibrating"):
             raise RuntimeError("C'è già qualcosa in corso")
         if not self.muse.connected:
@@ -295,6 +300,8 @@ class Engine:
         self.extractor = FeatureExtractor(self.cfg, cal)
         if drive_with in ("focus", "calm"):
             self.cfg.control.drive_with = drive_with
+        if difficulty:
+            self.cfg.control.difficulty = get_difficulty(difficulty).key
         gcfg = self.cfg
         self._level_before = None
         if self.cfg.game.progressive and self.profile:

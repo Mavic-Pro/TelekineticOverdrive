@@ -28,6 +28,7 @@ class GameReq(BaseModel):
     laps: int | None = None
     profile: str | None = None
     drive_with: str | None = None
+    difficulty: str | None = None
 
 
 class SimReq(BaseModel):
@@ -121,7 +122,7 @@ def create_app(engine: Engine, manage_lifecycle: bool = True) -> FastAPI:
     @app.post("/api/game/start")
     async def game_start(req: GameReq):
         try:
-            return await engine.start_game(req.mode, req.laps, req.profile, req.drive_with)
+            return await engine.start_game(req.mode, req.laps, req.profile, req.drive_with, req.difficulty)
         except Exception as exc:
             err(exc)
 
@@ -221,6 +222,7 @@ class DuoReq(BaseModel):
     laps: int | None = None
     names: list[str]
     drive_with: str | None = None
+    difficulty: str | None = None
 
 
 def _redirect(target: str):
@@ -266,7 +268,7 @@ def create_duo_app(duo) -> FastAPI:
     @app.post("/api/duo/start")
     async def start(req: DuoReq):
         try:
-            return await duo.start_race(req.mode, req.laps, req.names, req.drive_with)
+            return await duo.start_race(req.mode, req.laps, req.names, req.drive_with, req.difficulty)
         except Exception as exc:
             err(exc)
 

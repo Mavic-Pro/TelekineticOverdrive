@@ -41,6 +41,7 @@ class ControlConfig:
     hard_speed_cap: int = 1200     # mai oltre, qualunque cosa succeda
     accel: int = 1200              # mm/s^2, accelerazione inviata alla macchinina
     drive_with: str = "focus"      # "focus": la concentrazione accelera; "calm": la calma accelera
+    difficulty: str = "facile"     # "facile" | "media" | "difficile" (vedi game/controller.py)
     focus_weight: float = 1.0
     relax_weight: float = 0.8
     drive_smoothing: float = 0.35  # EMA sul comando (0 = nessuno, 1 = congelato)

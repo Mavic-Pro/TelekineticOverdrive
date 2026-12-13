@@ -87,3 +87,75 @@ def test_speed_never_exceeds_cap():
     cfg.control.max_speed = 5000
     out, _ = run(c, 20, 0, focus=1.0, relax=0.0)
     assert out.speed <= cfg.control.hard_speed_cap
+
+
+# ------------------------------------------------------------------ difficoltà
+def make_diff(level):
+    cfg = Config()
+    cfg.control.difficulty = level
+    return cfg, MindController(cfg)
+
+
+def test_easy_starts_immediately():
+    cfg, c = make_diff("facile")
+    out, _ = run(c, 4, 0, focus=0.5, relax=0.5)
+    assert out.speed > 0 and c.status.moving
+
+
+def test_medium_and_hard_do_not_start_with_average_focus():
+    # senza sforzo (focus e relax nella media, come appena indossato il Muse) resta ferma
+    for level in ("media", "difficile"):
+        cfg, c = make_diff(level)
+        out, _ = run(c, 60, 0, focus=0.5, relax=0.5)
+        assert out.speed == 0 and not c.status.moving, level
+
+
+def test_medium_starts_after_holding_focus_and_stalls_when_it_drops():
+    cfg, c = make_diff("media")
+    out, t = run(c, 4, 0, focus=0.9, relax=0.2)       # 1 s: non basta
+    assert out.speed == 0 and 0 < c.status.start_progress < 1
+    events = []
+    for i in range(12):                               # altri 3 s
+        o = c.update(feat(focus=0.9, relax=0.2), t + i * 0.25)
+        events += o.events
+    t += 12 * 0.25
+    assert "go" in events and o.speed > 0
+    events = []
+    for i in range(20):                               # crolla la concentrazione
+        o = c.update(feat(focus=0.1, relax=0.9), t + i * 0.25)
+        events += o.events
+    assert "stall" in events and o.speed == 0 and not c.status.moving
+
+
+def test_hard_needs_more_focus_than_medium():
+    # una concentrazione buona ma non altissima accende la Media e non la Difficile
+    for level, should_go in (("media", True), ("difficile", False)):
+        cfg, c = make_diff(level)
+        run(c, 40, 0, focus=0.75, relax=0.4)
+        assert c.status.moving is should_go, level
+
+
+def test_hard_is_slower_for_same_focus():
+    speeds = {}
+    for level in ("facile", "media", "difficile"):
+        cfg, c = make_diff(level)
+        out, _ = run(c, 60, 0, focus=0.9, relax=0.2)   # parte in tutti i livelli
+        out, _ = run(c, 30, 60 * 0.25, focus=0.8, relax=0.35)
+        speeds[level] = out.speed
+    assert speeds["facile"] > speeds["media"] > speeds["difficile"] > 0
+
+
+def test_no_lane_change_while_stopped_and_bigger_tilt_on_hard():
+    cfg, c = make_diff("difficile")
+    out = c.update(feat(roll_deg=30.0), 0.0)
+    assert out.lane_delta == 0                         # ferma: niente cambi di corsia
+    run(c, 30, 0.25, focus=1.0, relax=0.0)             # parte
+    out = c.update(feat(focus=1.0, relax=0.0, roll_deg=20.0), 10.0)
+    assert out.lane_delta == 0                         # 20° non bastano in Difficile
+    out = c.update(feat(focus=1.0, relax=0.0, roll_deg=28.0), 10.25)
+    assert out.lane_delta != 0
+
+
+def test_unknown_difficulty_falls_back_to_easy():
+    cfg, c = make_diff("boh")
+    assert c.diff.key == "facile"

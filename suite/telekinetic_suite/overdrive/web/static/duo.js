@@ -44,6 +44,7 @@ function chip(p) {
   if (p.cruise) return ["cruise", "cruise"];
   const names = { idle: "pronto", ready: "calibrato", calibrating: "calibrazione", countdown: "via tra poco",
                   running: "in gara", finished: "arrivato" };
+  if (p.state === "running" && p.moving === false) return [`da accendere ${Math.round((p.start_progress || 0) * 100)}%`, "alert"];
   return [names[p.state] || p.state, ""];
 }
 
@@ -127,17 +128,18 @@ async function init() {
     $("people").innerHTML = people.map((p) => `<option value="${esc(p.name)}">`).join("");
     const saved = JSON.parse(localStorage.getItem("duoNames") || "null");
     if (saved) { $("name1").value = saved[0]; $("name2").value = saved[1]; }
-    // impostazioni passate dall'interfaccia grafica: ?nome1=&nome2=&modalita=&giri=&accelera=&voce=&rapida=
+    // impostazioni passate dall'interfaccia grafica: ?nome1=&nome2=&modalita=&giri=&accelera=&difficolta=&voce=&rapida=
     const q = new URLSearchParams(location.search);
     if (q.get("nome1")) $("name1").value = q.get("nome1");
     if (q.get("nome2")) $("name2").value = q.get("nome2");
     if (q.get("modalita") && modes.some((m) => m.key === q.get("modalita"))) { $("mode").value = q.get("modalita"); desc(); }
     if (q.get("giri")) $("laps").value = q.get("giri");
     if (q.get("accelera")) $("drive").value = q.get("accelera");
+    if (q.get("difficolta")) $("difficulty").value = q.get("difficolta");
     cards.forEach((c, i) => {
       const p = new URLSearchParams();
       p.set("nome", $(`name${i + 1}`).value);
-      ["modalita", "giri", "accelera", "voce", "rapida", "calibra"].forEach((k) => { if (q.has(k)) p.set(k, q.get(k)); });
+      ["modalita", "giri", "accelera", "difficolta", "voce", "rapida", "calibra"].forEach((k) => { if (q.has(k)) p.set(k, q.get(k)); });
       c.link.href = `g${i + 1}/?${p}`;
     });
   } catch (e) { say(e.message); }
@@ -147,7 +149,7 @@ async function init() {
     localStorage.setItem("duoNames", JSON.stringify(names));
     try {
       lastRaceDone = null;
-      const r = await api("api/duo/start", { mode: $("mode").value, laps: Number($("laps").value) || null, names, drive_with: $("drive").value });
+      const r = await api("api/duo/start", { mode: $("mode").value, laps: Number($("laps").value) || null, names, drive_with: $("drive").value, difficulty: $("difficulty").value });
       say(`${names[0]} contro ${names[1]}: ${$("mode").selectedOptions[0].textContent}, ${r.laps} giri. Si parte tra 3 secondi!`);
     } catch (e) { say(e.message); }
   });

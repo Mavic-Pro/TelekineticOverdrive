@@ -74,6 +74,8 @@ def cmd_run(args) -> None:
             car2["source"], car2["address"] = "ble", args.car2.split(":", 1)[1]
         else:
             car2["source"] = args.car2
+    if getattr(args, "difficolta", None):
+        cfg.control.difficulty = args.difficolta
     if args.giocatori:
         cfg.players = args.giocatori
     if cfg.players >= 2:
@@ -168,6 +170,8 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--car", help="sim | ble | ble:<indirizzo>")
     r.add_argument("--ai-car", help="avversaria per il duello: sim | ble:<indirizzo>")
     r.add_argument("--mac", help="indirizzo MAC del Muse (facoltativo)")
+    r.add_argument("--difficolta", choices=["facile", "media", "difficile"],
+                   help="facile = parte subito; media e difficile = devi concentrarti per farla partire e guidarla")
     r.add_argument("--giocatori", type=int, choices=[1, 2], help="2 = gara a due, ognuno con la sua fascia e la sua macchinina")
     r.add_argument("--muse2", choices=["sim", "brainflow"], help="fascia del giocatore 2 (predefinita: come il giocatore 1)")
     r.add_argument("--mac2", help="indirizzo MAC del Muse del giocatore 2 (obbligatorio con due Muse veri)")

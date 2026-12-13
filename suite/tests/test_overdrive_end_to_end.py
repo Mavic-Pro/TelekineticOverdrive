@@ -148,3 +148,29 @@ def test_quick_calibration_levels_leaderboard_backup(tmp_path):
     res = restore_backup(other, z)
     assert res["sessions"] >= 2 and res["profiles"] == 1
     assert restore_backup(other, z)["sessions"] == 0          # niente doppioni
+
+
+@pytest.mark.timeout(120)
+def test_hard_difficulty_needs_focus_to_start(tmp_path):
+    """Difficile, Muse simulato appena indossato (focus nella media): la macchinina resta ferma finché non ti concentri."""
+    async def scenario():
+        e = Engine(quick_cfg(tmp_path))
+        await e.start()
+        await asyncio.sleep(1.5)
+        e.muse.set_state(focus=0.5, relax=0.5)
+        await e.start_game("free", None, "Tester", difficulty="difficile")
+        await wait_for(lambda: e.state == "running", 10)
+        await asyncio.sleep(4)
+        idle = e.snapshot()
+        e.muse.set_state(focus=0.95, relax=0.1)
+        await wait_for(lambda: e.controller.status.moving, 30)
+        await asyncio.sleep(2)
+        going = e.snapshot()
+        await e.stop_game()
+        await e.shutdown()
+        return idle, going
+
+    idle, going = asyncio.run(scenario())
+    assert idle["control"]["difficulty"] == "difficile"
+    assert idle["control"]["moving"] is False and idle["control"]["speed"] == 0
+    assert going["control"]["moving"] is True and going["control"]["speed"] > 0

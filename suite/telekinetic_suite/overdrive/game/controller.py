@@ -9,6 +9,13 @@ Mappatura:
 * occhi chiusi → cruise control (mantiene la velocità, per un tempo massimo)
 * battito sopra la tua baseline per qualche secondo → penalità "slittamento"
 * segnale perso o elettrodi staccati → rallenta e poi si ferma da sola
+
+Difficoltà (``control.difficulty``):
+
+* ``facile``: la macchinina parte appena inizia la partita e la velocità segue il focus in modo lineare.
+* ``media``: per partire devi superare una soglia di focus e tenerla per un po'; se cali troppo a lungo
+  si ferma e devi ripartire. La risposta è meno generosa e la testa va inclinata di più.
+* ``difficile``: come la media, con soglie più alte, attese più lunghe e una risposta ancora più dura.
 """
 
 from __future__ import annotations
@@ -17,6 +24,38 @@ from dataclasses import asdict, dataclass, field
 
 from ..car import protocol as P
 from ..signal.features import Features
+
+
+@dataclass(frozen=True)
+class Difficulty:
+    key: str
+    label: str
+    start_drive: float      # spinta (0-1) da superare per partire; 0 = parte subito
+    start_hold_s: float     # per quanto va tenuta sopra la soglia
+    stop_drive: float       # sotto questa spinta, per stop_grace_s secondi, la macchinina si ferma
+    stop_grace_s: float
+    gamma: float            # curva della risposta: 1 = lineare, > 1 = serve più focus per andare forte
+    min_speed: int | None   # velocità minima mentre corre (None = quella della configurazione)
+    smoothing: float        # quanto è "pesante" il comando (0-1)
+    tilt_min_deg: float     # inclinazione minima della testa per cambiare corsia
+    lane_cooldown_s: float  # pausa minima tra due cambi di corsia
+    hint: str
+
+
+DIFFICULTIES: dict[str, Difficulty] = {
+    "facile": Difficulty("facile", "Facile", 0.0, 0.0, 0.0, 0.0, 1.0, None, 0.35, 0.0, 0.8,
+                         "Parte subito e la velocità segue la concentrazione."),
+    "media": Difficulty("media", "Media", 0.58, 2.0, 0.40, 1.5, 1.5, 200, 0.5, 20.0, 1.2,
+                        "Per partire tieni alta la concentrazione per 2 secondi; se cali troppo si ferma."),
+    "difficile": Difficulty("difficile", "Difficile", 0.70, 4.0, 0.52, 1.0, 2.2, 150, 0.6, 25.0, 1.6,
+                            "Per partire serve molta concentrazione per 4 secondi; appena cali si ferma."),
+}
+DIFFICULTY_ALIASES = {"easy": "facile", "medium": "media", "normal": "media", "normale": "media", "hard": "difficile"}
+
+
+def get_difficulty(key: str | None) -> Difficulty:
+    k = (key or "facile").strip().lower()
+    return DIFFICULTIES.get(DIFFICULTY_ALIASES.get(k, k), DIFFICULTIES["facile"])
 
 
 @dataclass
@@ -44,6 +83,11 @@ class ControlStatus:
     tilt_threshold: float = 15.0
     mode_scale: float = 1.0
     led: str = ""
+    difficulty: str = "facile"
+    moving: bool = True              # con Media e Difficile è False finché non "accendi" la macchinina
+    start_progress: float = 1.0      # 0-1: quanto manca per partire
+    start_drive: float = 0.0
+    stop_drive: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -54,7 +98,9 @@ class MindController:
         self.cfg = cfg
         self.c = cfg.control
         self.extractor = extractor
-        self.status = ControlStatus(energy=50.0)
+        self.diff = get_difficulty(getattr(self.c, "difficulty", "facile"))
+        self.status = ControlStatus(energy=50.0, difficulty=self.diff.key,
+                                    start_drive=self.diff.start_drive, stop_drive=self.diff.stop_drive)
         self.reset()
 
     def reset(self) -> None:
@@ -77,6 +123,12 @@ class MindController:
         self._last_color_t = 0.0
         self.status.energy = 50.0
         self.mode_scale = 1.0
+        gated = self.diff.start_drive > 0
+        self._moving = not gated
+        self._gate_t = 0.0
+        self._below_t = 0.0
+        self.status.moving = self._moving
+        self.status.start_progress = 0.0 if gated else 1.0
 
     # ------------------------------------------------------------------ principale
     def update(self, f: Features | None, now: float, muse_stale: bool = False) -> ControlOutput:
@@ -113,10 +165,19 @@ class MindController:
         go, hold = (f.relax, f.focus) if c.drive_with == "calm" else (f.focus, f.relax)
         drive = (c.focus_weight * go - c.relax_weight * hold + c.relax_weight) / span
         drive = max(0.0, min(1.0, drive))
-        a = 1.0 - c.drive_smoothing
+        d = self.diff
+        smoothing = c.drive_smoothing if d.key == "facile" else max(c.drive_smoothing, d.smoothing)
+        a = 1.0 - smoothing
         self._drive = drive if self._drive is None else self._drive + a * (drive - self._drive)
         st.drive = round(self._drive, 3)
-        base = c.min_speed + self._drive * (c.max_speed - c.min_speed)
+        self._update_gate(now, dt, out)
+        min_speed = c.min_speed if d.min_speed is None else min(d.min_speed, c.max_speed)
+        if self._moving:
+            x = (self._drive - d.stop_drive) / (1.0 - d.stop_drive) if d.stop_drive < 1 else self._drive
+            x = max(0.0, min(1.0, x)) ** d.gamma
+            base = min_speed + x * (c.max_speed - min_speed)
+        else:
+            base = 0.0
         st.base_speed = int(base)
         speed = base * self.mode_scale
         st.mode_scale = round(self.mode_scale, 3)
@@ -185,20 +246,22 @@ class MindController:
                 out.uturn = True
                 out.events.append("uturn")
         st.braking = now < self._brake_until
-        if st.braking:
+        if st.braking or not self._moving:
             speed = 0
 
         # --- testa → corsia (isteresi + pausa tra un cambio e l'altro)
         thr = self.extractor.tilt_threshold if self.extractor else c.tilt_threshold_deg
+        thr = max(thr, d.tilt_min_deg)
+        lane_cooldown = max(c.lane_cooldown_s, d.lane_cooldown_s)
         release = min(c.tilt_release_deg, thr * 0.6)
         st.tilt_threshold = round(thr, 1)
         roll = f.roll_deg
-        if self._tilt_armed and now >= self._lane_ready_at and abs(roll) >= thr:
+        if self._tilt_armed and self._moving and now >= self._lane_ready_at and abs(roll) >= thr:
             direction = 1 if roll > 0 else -1
             out.lane_delta = -direction if c.lane_invert else direction
             out.events.append("lane_right" if direction > 0 else "lane_left")
             self._tilt_armed = False
-            self._lane_ready_at = now + c.lane_cooldown_s
+            self._lane_ready_at = now + lane_cooldown
         elif not self._tilt_armed and abs(roll) < release:
             self._tilt_armed = True
         st.tilt_armed = self._tilt_armed
@@ -208,6 +271,35 @@ class MindController:
         st.speed = speed
         out.color = self._state_color(f, now)
         return out
+
+    # ------------------------------------------------------------------ difficoltà
+    def _update_gate(self, now: float, dt: float, out: ControlOutput) -> None:
+        """Media e Difficile: per partire serve una spinta sopra soglia, tenuta; se cala troppo, si ferma."""
+        d, st = self.diff, self.status
+        if d.start_drive <= 0:
+            self._moving = True
+            st.moving, st.start_progress = True, 1.0
+            return
+        drv = self._drive or 0.0
+        if not self._moving:
+            if drv >= d.start_drive:
+                self._gate_t += dt
+            else:
+                self._gate_t = max(0.0, self._gate_t - 2.0 * dt)   # se cali, la carica si svuota in fretta
+            if self._gate_t >= d.start_hold_s:
+                self._moving, self._below_t = True, 0.0
+                out.events.append("go")
+        else:
+            if drv < d.stop_drive:
+                self._below_t += dt
+                if self._below_t >= d.stop_grace_s:
+                    self._moving, self._gate_t = False, 0.0
+                    self._turbo_until = 0.0
+                    out.events.append("stall")
+            else:
+                self._below_t = 0.0
+        st.moving = self._moving
+        st.start_progress = 1.0 if self._moving else round(min(1.0, self._gate_t / max(d.start_hold_s, 1e-6)), 3)
 
     # ------------------------------------------------------------------ LED
     def _state_color(self, f: Features, now: float):
@@ -222,6 +314,9 @@ class MindController:
             return self._color((14, 3, 0, P.EFFECT_FLASH, 25), now)
         if st.cruise:
             return self._color((0, 8, 14, P.EFFECT_THROB, 8), now)
+        if not st.moving:
+            lvl = 2 + int(round(12 * st.start_progress))
+            return self._color((lvl, lvl, lvl, P.EFFECT_STEADY, 0), now)
         r = int(round(14 * f.focus))
         b = int(round(14 * f.relax))
         g = int(round(8 * max(0.0, 1 - abs(f.focus - f.relax) * 2)))

@@ -126,6 +126,22 @@ su una pista virtuale con giri di lunghezza simile.
 - **Resistenza del focus**: il serbatoio si svuota col tempo, e più in fretta se ti
   distrai. Conta fin dove arrivi.
 
+## Difficoltà
+
+Si sceglie nella finestra principale (sotto la modalità), nel cruscotto, nell'app Android o con
+`--difficolta` da riga di comando.
+
+| Livello | Per partire | Durante la guida |
+|---|---|---|
+| **Facile** | parte appena inizia la partita | la velocità segue la concentrazione, minimo 250 mm/s |
+| **Media** | concentrazione alta tenuta per 2 s | se cali troppo per 1,5 s si spegne e devi ripartire; serve più focus per andare forte; testa inclinata di almeno 20° |
+| **Difficile** | molta concentrazione tenuta per 4 s | si spegne dopo 1 s di calo; andare forte è dura; testa inclinata di almeno 25° |
+
+Con Media e Difficile, finché la macchinina è spenta, le luci si accendono sempre di più man mano che
+ti avvicini alla partenza, e il cruscotto mostra «da accendere» con la percentuale.
+Per giocare davvero a Media e Difficile fai prima la calibrazione: senza, il focus è misurato
+rispetto alla tua media e accendere la macchinina è molto più difficile.
+
 Il tuo giro migliore diventa il **ghost**. Nelle partite successive la dashboard mostra
 quanto sei avanti o indietro rispetto al ghost, pezzo per pezzo.
 
