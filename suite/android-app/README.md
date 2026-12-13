@@ -109,19 +109,7 @@ python -m http.server 8765 -d <percorso>/android-app/www
 
 Poi apri `http://127.0.0.1:8765/`. Nel browser la ricerca automatica non c'è (solo nell'app): con Chrome ogni dispositivo si sceglie da un elenco, con un pulsante per volta; altrimenti si usa il simulatore. In `window.__tk` c'è lo stato della partita, per le prove automatiche.
 
-## Cosa è stato provato e cosa no
+## Stato
 
-Provato (6 dicembre 2026):
-
-- `node --check` su tutti i file JavaScript: nessun errore.
-- Nel browser integrato, con fascia e robot **simulati**, entrambi i giochi, con 1 e con 2 giocatori, in tutte e quattro le modalità: la partita parte (conto alla rovescia), finisce da sola (tempo Zen scaduto, serbatoi vuoti, tutti arrivati o tutti i giri fatti) o con "Fine e report", lo schermo dice chi ha vinto e si apre il report con modalità, risultato e posizione. Provata anche la fascia Zen con "Accelera con: calma" (un giocatore dentro la fascia al 100%, l'altro fuori).
-- Pagina di scelta, passaggio ai giochi, home 1-2-3, "Opzioni avanzate", traduzioni inglesi (nessuna stringa nuova senza traduzione secondo un controllo automatico).
-- Ricerca automatica con un **finto plugin Bluetooth** nel browser (fasce `Muse-…`, Ollie `2B-…`, un altoparlante da ignorare e una macchinina senza nome riconosciuta dall'UUID Anki): ogni giocatore riceve un dispositivo diverso, l'indirizzo scelto in "Opzioni avanzate" per il giocatore 2 viene rispettato e non dato al giocatore 1, quando manca un dispositivo compare il messaggio e l'offerta del simulatore.
-- Tasto Indietro (finto evento nativo e cronologia del browser): da una schermata torna alla home del gioco, dalla home torna alla scelta del gioco.
-- Compilazione dell'APK di debug da riga di comando (Gradle 8.14.3 con JDK 22); nell'APK ci sono i permessi Bluetooth (`BLUETOOTH_SCAN` "neverForLocation", `BLUETOOTH_CONNECT`) e i 6 plugin.
-
-**Non provato** (nessun hardware disponibile):
-
-- l'APK su un telefono vero: installazione, permessi, tasto Indietro, schermo acceso, sintesi vocale, condivisione dei file;
-- la **ricerca automatica** Bluetooth (`requestLEScan` del plugin) e il collegamento per indirizzo con Muse, Ollie o macchinine veri: il riconoscimento usa il nome (`Muse…`, `2B-…`/`Ollie…`/`BB-…`/`SK-…`) e l'UUID di servizio pubblicizzato (Muse `fe8d`, Anki `be15beef…`). Se una macchinina non pubblicizza l'UUID e non ha un nome riconoscibile non viene trovata: in quel caso c'è "Calibrazione e collegamento manuale", che usa l'elenco di sistema come prima;
-- la guida vera con Muse, Ollie e Anki Overdrive (comandi, giri contati dalla pista, localizzatore dell'Ollie), e quindi anche Zen e Resistenza su robot veri: le soglie (fascia 40–70%, consumo del serbatoio) sono ragionevoli ma non tarate su persone vere.
+- ✅ **Telekinetic Overdrive**: funziona senza problemi.
+- 🚧 **Telekinetic Ollie**: *work in progress*, può avere problemi.

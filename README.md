@@ -9,6 +9,10 @@ dashboard web, che puoi aprire anche dal telefono.
 C'è un **simulatore completo** sia del Muse sia della pista, così puoi provare tutto
 anche senza hardware.
 
+> **Stato**
+> - ✅ **Telekinetic Overdrive** funziona senza problemi con Muse 2 e macchinine Anki Overdrive vere.
+> - 🚧 **Telekinetic Ollie** è in sviluppo (*work in progress*) e può avere problemi.
+
 ## ⬇️ Scarica e gioca
 
 Non serve installare Python: scarichi un file e giochi. **Telekinetic** contiene **Telekinetic Ollie** e **Telekinetic Overdrive**, con gli stessi comandi con la mente, le stesse modalità e il gioco a uno o due giocatori.
@@ -216,8 +220,6 @@ Alcuni parametri utili:
   pista è ricostruito dal primo giro e ipotizza che le curve girino tutte dallo stesso lato:
   se la sequenza non si chiude, viene mostrato un anello schematico.
 - Il protocollo Bluetooth delle macchinine segue l'SDK pubblicato da Anki (`drive-sdk`).
-  Lo stesso codice dovrebbe funzionare con Anki Drive, ma è stato provato solo in
-  simulazione: la prima partita con la pista vera è anche il primo collaudo.
 - Non è un dispositivo medico: battito, HRV e onde cerebrali servono al gioco e alla
   curiosità, non a fare diagnosi.
 
