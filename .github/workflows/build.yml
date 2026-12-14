@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, difficolta]
     paths: ["suite/**", ".github/workflows/build.yml"]
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -57,3 +58,32 @@ jobs:
           name: android
           path: suite/android-app/Telekinetic.apk
           if-no-files-found: error
+
+  release:
+    name: Carica nella release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [exe, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Telekinetic ${{ github.ref_name }}
+          body: |
+            **Novità della 1.1.0**
+            - Telekinetic Overdrive: tre difficoltà. **Facile** (come prima: parte subito), **Media** (per partire tieni alta la concentrazione per 2 s, se cali troppo si spegne; testa inclinata di almeno 20° per cambiare corsia) e **Difficile** (molta concentrazione per 4 s, si spegne appena cali; testa inclinata di almeno 25°).
+            - La difficoltà si sceglie nella finestra principale, nel cruscotto, nell'app Android e con `--difficolta` da riga di comando.
+
+            **File**
+            - `Telekinetic.exe`: interfaccia grafica per Windows.
+            - `telekinetic-cli.exe`: riga di comando per Windows.
+            - `Telekinetic.apk`: app Android (APK di debug). Se avevi installato la versione precedente e l'aggiornamento non va, disinstalla prima la vecchia app.
+          files: |
+            out/windows/Telekinetic.exe
+            out/windows/telekinetic-cli.exe
+            out/android/Telekinetic.apk
+          make_latest: true
