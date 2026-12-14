@@ -2,7 +2,7 @@ name: Build exe e APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, difficolta]
     paths: ["suite/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
