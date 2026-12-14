@@ -82,7 +82,7 @@ Plugin: gli stessi delle due app originali (Bluetooth LE, schermo acceso, sintes
 
 ## Come ottenere l'APK
 
-Serve: Node.js 20 o più recente, un JDK (21 o 22) e l'SDK Android (piattaforma 36).
+Serve: Node.js 22 o più recente, un JDK (21 o 22) e l'SDK Android (piattaforma 36).
 
 ```bash
 npm install
