@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "telekinetic"
-version = "1.0.0"
+version = "1.1.0"
 description = "Telekinetic Ollie e Telekinetic Overdrive in un unico pacchetto: guida uno Sphero Ollie o una Anki Overdrive con la mente (fascia Muse), con interfaccia grafica."
 readme = "README.md"
 requires-python = ">=3.10"
