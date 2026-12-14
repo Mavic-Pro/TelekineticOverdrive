@@ -36,6 +36,7 @@ La finestra principale ha solo l'essenziale:
 1. il gioco, **Telekinetic Ollie** o **Telekinetic Overdrive**;
 2. **1 giocatore** o **2 giocatori**, con i nomi;
 3. la **modalità**, la stessa nei due giochi: *Libera*, *Gara*, *Zen*, *Resistenza del focus*. Con Overdrive e un giocatore c'è anche il *Duello contro l'IA*;
+   con Overdrive c'è anche la **difficoltà**: *Facile* (parte subito), *Media* (per partire tieni alta la concentrazione per 2 s, se cali troppo si spegne) e *Difficile* (molta concentrazione per 4 s, si spegne appena cali, testa inclinata di più per cambiare corsia);
 4. **▶ GIOCA**: cerca da solo via Bluetooth le fasce Muse e i robot o le macchinine, dà a ogni giocatore il primo dispositivo libero e parte. Se manca qualcosa chiede se usare il simulatore al suo posto o se cercare di nuovo. *Senza hardware* usa subito fascia e robot simulati.
 
 Poi il gioco si apre da solo, senza scrivere indirizzi:

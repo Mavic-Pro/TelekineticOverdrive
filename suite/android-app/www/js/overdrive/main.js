@@ -9,7 +9,7 @@ import { Recorder, renderReports, renderHistory, Levels, recordToBeat } from '..
 import { Headband } from '../app/headband.js';
 import { AnkiCar, isAnkiAdvert } from '../engine/anki.js';
 import { SimCar } from '../engine/sim-robots.js';
-import { MindController, DEFAULTS } from './controller.js';
+import { MindController, DEFAULTS, DIFFICULTY_HINT } from './controller.js';
 import { AIDriver, AI_DEFAULT_DIFFICULTY } from './ai-driver.js';
 import { setupHome } from '../app/home.js';
 import { MODE_LABEL, MODE_HINT, ZenScore, Fuel, rank, winnerText, modeMeterHTML, updateModeMeter } from '../app/modes.js';
@@ -24,10 +24,10 @@ $('#toLauncher').onclick = toLauncher;
 onHomeBack(toLauncher);
 
 const S = store('tod_settings', { minSpeed: 250, maxSpeed: 900, laneInvert: false, energy: true, uturn: true, leds: true, voice: true, progressive: false, quickCal: false, ghost: true,
-  names: [t('Giocatore {n}', { n: 1 }), t('Giocatore {n}', { n: 2 })], two: false, accel: 'focus', gameMode: 'drive', laps: 5, zenDur: 90, aiCar: 'auto', aiDiff: Math.round(AI_DEFAULT_DIFFICULTY * 100), addr: [{ band: '', robot: '' }, { band: '', robot: '' }] });
+  names: [t('Giocatore {n}', { n: 1 }), t('Giocatore {n}', { n: 2 })], two: false, accel: 'focus', difficulty: 'facile', gameMode: 'drive', laps: 5, zenDur: 90, aiCar: 'auto', aiDiff: Math.round(AI_DEFAULT_DIFFICULTY * 100), addr: [{ band: '', robot: '' }, { band: '', robot: '' }] });
 /** velocità massima: con l'allenamento progressivo dipende dal livello del giocatore */
 const maxFor = (name) => (S.progressive && name ? Math.min(S.maxSpeed, 420 + Levels.get('tod', name) * 70) : S.maxSpeed);
-const cfg = (name) => ({ ...DEFAULTS, minSpeed: S.minSpeed, maxSpeed: Math.max(maxFor(name), S.minSpeed + 50), laneInvert: S.laneInvert, energy: S.energy, uturn: S.uturn, leds: S.leds, accelWith: S.accel });
+const cfg = (name) => ({ ...DEFAULTS, minSpeed: S.minSpeed, maxSpeed: Math.max(maxFor(name), S.minSpeed + 50), laneInvert: S.laneInvert, energy: S.energy, uturn: S.uturn, leds: S.leds, accelWith: S.accel, difficulty: S.difficulty });
 
 // ------------------------------------------------------------------ giocatori
 const slots = [0, 1].map((i) => {
@@ -362,9 +362,10 @@ function stopAll(mark = true) { for (const s of slots) { pause(s, true); if (mar
 $('#stop').onclick = () => stopAll();
 $('#resume').onclick = () => { if (game?.phase === 'countdown' || game?.phase === 'over') return; slots.forEach((s) => { if (!s.done) pause(s, false); }); ai.paused = false; };
 
-const SPOKEN = { turbo: '{n}: turbo!', signal_lost: '{n}: segnale perso.', uturn: '{n}: inversione!', stress: '{n}: battito alto, slittamento.' };
+const SPOKEN = { go: '{n}: partita!', stall: '{n}: ti sei spento.', turbo: '{n}: turbo!', signal_lost: '{n}: segnale perso.', uturn: '{n}: inversione!', stress: '{n}: battito alto, slittamento.' };
 const EVENTS = { turbo: 'Turbo!', turbo_denied: 'Turbo non pronto', brake: 'Freno', uturn: 'Inversione a U', cruise_on: 'Cruise control', cruise_timeout: 'Cruise finito: riapri gli occhi',
-  stress: 'Battito alto: slittamento', signal_lost: 'Segnale perso: mi fermo', signal_ok: 'Segnale tornato', lane_left: '◀ corsia', lane_right: 'corsia ▶' };
+  stress: 'Battito alto: slittamento', signal_lost: 'Segnale perso: mi fermo', signal_ok: 'Segnale tornato', lane_left: '◀ corsia', lane_right: 'corsia ▶',
+  go: 'Partita!', stall: 'Ti sei spento: concentrati per ripartire' };
 
 // ------------------------------------------------------------------ guida, 10 volte al secondo
 let lastT = performance.now() / 1000;
@@ -494,6 +495,14 @@ function bindSettings() {
   for (const k of ['laneInvert', 'energy', 'uturn', 'leds', 'voice', 'progressive', 'quickCal', 'ghost']) { $('#' + k).checked = S[k]; $('#' + k).onchange = (e) => { S[k] = e.target.checked; voice.on = S.voice; }; }
 }
 bindSettings();
+// difficoltà (solo Overdrive)
+function setDifficulty(k) {
+  S.difficulty = DIFFICULTY_HINT[k] ? k : 'facile';
+  document.querySelectorAll('#difficulty [data-diff]').forEach((b) => b.classList.toggle('on', b.dataset.diff === S.difficulty));
+  $('#diff-desc').textContent = t(DIFFICULTY_HINT[S.difficulty]);
+}
+document.querySelectorAll('#difficulty [data-diff]').forEach((b) => { b.onclick = () => setDifficulty(b.dataset.diff); });
+setDifficulty(S.difficulty);
 // per le prove automatiche nel browser (stato della partita)
 window.__tk = { get game() { return game; }, get session() { return session; }, S, ai, setFound: (c) => { foundCars = c; renderAiSelect(); } };
 onScreen((name) => { if (name === 'home') renderAiSelect(); });

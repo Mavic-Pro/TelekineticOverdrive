@@ -101,7 +101,8 @@ class Duo:
     def modes() -> list[dict]:
         return [m for m in mode_list() if not m["needs_ai"]]
 
-    async def start_race(self, mode: str, laps: int | None, names: list[str], drive_with: str | None = None) -> dict:
+    async def start_race(self, mode: str, laps: int | None, names: list[str], drive_with: str | None = None,
+                         difficulty: str | None = None) -> dict:
         if mode not in MODES or MODES[mode].info.needs_ai:
             raise ValueError(f"Modalità non disponibile nella gara a due: {mode}")
         names = [(n or "").strip() for n in names]
@@ -115,7 +116,7 @@ class Duo:
         started = []
         try:
             for e, n in zip(self.engines, names):
-                await e.start_game(mode, laps, n, drive_with)
+                await e.start_game(mode, laps, n, drive_with, difficulty)
                 started.append(e)
         except Exception:
             for e in started:
@@ -191,7 +192,8 @@ class Duo:
                 "speed": p.speed_reported, "lane": p.lane_index, "laps": p.laps, "lap_elapsed": round(p.lap_elapsed, 2),
                 "last_lap": p.last_lap, "best_lap": p.best_lap,
                 "turbo": st.turbo, "braking": st.braking, "cruise": st.cruise, "energy": round(st.energy, 1),
-                "signal_lost": st.signal_lost, "live": live, "score": e.last_score, "last_report": e.last_report_id,
+                "signal_lost": st.signal_lost, "moving": st.moving, "start_progress": st.start_progress,
+                "difficulty": st.difficulty, "live": live, "score": e.last_score, "last_report": e.last_report_id,
                 "events": list(e.events)[-5:],
             })
         c = self.cfgs[0].control

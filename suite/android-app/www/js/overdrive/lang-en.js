@@ -79,4 +79,10 @@ export default {
   "Sei 1°: davanti all'IA": "You're 1st: ahead of the AI", "Sei 2°: dietro all'IA": "You're 2nd: behind the AI", 'Avversaria: {n}': 'Opponent: {n}',
   'IA: {l} giri su {k} · ultimo {u} · migliore {b} · {v} mm/s': 'AI: {l} of {k} laps · last {u} · best {b} · {v} mm/s',
   "Duello contro l'IA (solo con un giocatore): sfidi una macchinina guidata dall'IA sugli stessi giri della Gara; chi li finisce prima vince. L'IA resta sempre lontana dalla tua corsia. Se non c'è una seconda macchinina vera, l'IA corre su una pista simulata.": "Duel against the AI (one player only): you race a car driven by the AI over the same laps as the Race; whoever finishes them first wins. The AI always keeps away from your lane. If there is no second real car, the AI runs on a simulated track.",
+  'Difficoltà:': 'Difficulty:', Facile: 'Easy', Media: 'Medium', Difficile: 'Hard',
+  'Parte subito e la velocità segue la concentrazione.': 'It starts right away and speed follows your focus.',
+  'Per partire tieni alta la concentrazione per 2 secondi; se cali troppo si ferma.': 'To start, keep your focus high for 2 seconds; if it drops too much, the car stops.',
+  'Per partire serve molta concentrazione per 4 secondi; appena cali si ferma.': 'To start you need strong focus for 4 seconds; as soon as it drops, the car stops.',
+  'Partita!': 'Go!', 'Ti sei spento: concentrati per ripartire': 'Stalled: focus to restart',
+  '{n}: partita!': '{n}: go!', '{n}: ti sei spento.': '{n}: stalled.',
 };

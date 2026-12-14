@@ -325,7 +325,7 @@ function renderRace() {
   $("speed").textContent = p.speed_reported || 0;
   const chip = $("speedState");
   let st = ["ferma", ""];
-  if (s.state === "running") st = ["in gara", ""];
+  if (s.state === "running") st = c.moving === false ? [`da accendere ${Math.round((c.start_progress || 0) * 100)}%`, "alert"] : ["in gara", ""];
   if (c.cruise) st = ["cruise control", "cruise"];
   if (c.turbo) st = ["turbo", "turbo"];
   if (c.stress_penalty) st = ["slittamento", "alert"];
@@ -779,6 +779,8 @@ function commentate(e, s) {
   else if (e.type === "lap") { const m = d.match(/giro (\d+) in ([\d.]+) s/); if (m && d.startsWith("Tu")) speak(`Giro ${m[1]} in ${spoken(+m[2])} secondi.`); }
   else if (e.type === "ghost") speak("Nuovo giro record!");
   else if (e.type === "turbo") speak("Turbo!");
+  else if (e.type === "go") speak("Partita!");
+  else if (e.type === "stall") speak("Ti sei spento. Concentrati per ripartire.");
   else if (e.type === "signal_lost") speak("Segnale perso.");
   else if (e.type === "battery_low") speak("Batteria della macchinina scarica.");
   else if (e.type === "finish") speak(`Partita ${d}. Il report è pronto.`);
@@ -875,7 +877,7 @@ async function init() {
   } catch (e) { say(e.message); }
   $("quickCal").checked = store.get("tko_quick", false) === true;
   $("voiceOn").checked = store.get("tko_voice", true) !== false;
-  // impostazioni passate dall'interfaccia grafica: ?nome=&modalita=&giri=&accelera=&voce=&rapida=
+  // impostazioni passate dall'interfaccia grafica: ?nome=&modalita=&giri=&accelera=&difficolta=&voce=&rapida=
   const q = new URLSearchParams(location.search);
   if (q.get("nome")) { $("gameProfile").value = q.get("nome"); $("calProfile").value = q.get("nome"); store.set("tko_profile", q.get("nome")); }
   if (q.get("modalita") && [...$("gameMode").options].some((o) => o.value === q.get("modalita"))) {
@@ -883,6 +885,9 @@ async function init() {
   }
   if (q.get("giri")) $("gameLaps").value = q.get("giri");
   if (q.get("accelera")) $("gameDrive").value = q.get("accelera");
+  $("gameDifficulty").value = store.get("tko_difficulty", "facile");
+  if (q.get("difficolta")) $("gameDifficulty").value = q.get("difficolta");
+  $("gameDifficulty").addEventListener("change", () => store.set("tko_difficulty", $("gameDifficulty").value));
   if (q.has("voce")) $("voiceOn").checked = q.get("voce") === "1";
   if (q.has("rapida")) $("quickCal").checked = q.get("rapida") === "1";
   if (q.get("calibra") === "1") showTab("cal");
@@ -902,7 +907,7 @@ async function init() {
           await new Promise((res) => { const iv = setInterval(() => { if (snap && snap.state !== "calibrating") { clearInterval(iv); res(); } }, 300); });
         } else await api("api/calibration/cancel", { body: {} });
       }
-      await api("api/game/start", { body: { mode: $("gameMode").value, laps: Number($("gameLaps").value) || null, profile: profile || null, drive_with: $("gameDrive").value } });
+      await api("api/game/start", { body: { mode: $("gameMode").value, laps: Number($("gameLaps").value) || null, profile: profile || null, drive_with: $("gameDrive").value, difficulty: $("gameDifficulty").value } });
     } catch (e) { say(e.message); }
   });
   $("stopGame").addEventListener("click", () => api("api/game/stop", { body: {} }).catch((e) => say(e.message)));

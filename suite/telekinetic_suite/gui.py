@@ -482,6 +482,14 @@ MODES = [
                                           "quanta strada fai?"),
     ("duel", "Duello contro l'IA", "Corri contro una macchinina guidata dal computer."),
 ]
+DIFFICULTY_LEVELS = [("facile", "Facile"), ("media", "Media"), ("difficile", "Difficile")]
+DIFFICULTY_HINTS = {
+    "facile": "Parte appena inizia la partita e la velocità segue la concentrazione.",
+    "media": "Per partire tieni alta la concentrazione per 2 secondi; se cali troppo a lungo si ferma. "
+             "Per cambiare corsia inclina di più la testa.",
+    "difficile": "Per partire serve molta concentrazione per 4 secondi; appena cali si ferma. "
+                 "Andare forte è dura e la testa va inclinata parecchio.",
+}
 OVERDRIVE_KEY = {"race": "time_trial"}           # stesso gioco, nome diverso nel motore Overdrive
 GAMES = {"ollie": ("🤖", "Telekinetic Ollie", "robot Sphero Ollie, BB-8, SPRK+"),
          "overdrive": ("🏎", "Telekinetic Overdrive", "macchinine Anki Overdrive")}
@@ -714,6 +722,7 @@ class App(tk.Tk):
         self.players = tk.IntVar(value=s.get("players", 1))
         self.names = [tk.StringVar(value=n) for n in s.get("names", ["Giocatore 1", "Giocatore 2"])]
         self.mode = tk.StringVar(value=_mode_title(s.get("mode", "free")))
+        self.difficulty = tk.StringVar(value=s.get("difficulty", "facile"))
         self.sim = tk.BooleanVar(value=s.get("sim", False))
         self.tutorial_on = s.get("tutorial", True)
         # partita in corso
@@ -782,8 +791,19 @@ class App(tk.Tk):
         self.mode_cb.bind("<<ComboboxSelected>>", lambda e: self.refresh())
         self.mode_desc = lbl(inner, "", fg=MUTED, bg=PANEL, font=("Segoe UI", 9), wraplength=620, justify="left")
         self.mode_desc.grid(row=3, column=1, columnspan=3, sticky="w", padx=10)
+        self.diff_lbl = lbl(inner, "Difficoltà", bg=PANEL, font=FONT_B)
+        self.diff_lbl.grid(row=4, column=0, sticky="w", pady=(8, 4))
+        self.diff_box = tk.Frame(inner, bg=PANEL)
+        self.diff_box.grid(row=4, column=1, columnspan=3, sticky="w", padx=10, pady=(8, 4))
+        self.diff_btn = {}
+        for k, t in DIFFICULTY_LEVELS:
+            b = ttk.Button(self.diff_box, text=t, command=lambda k=k: self.pick_difficulty(k))
+            b.pack(side="left", padx=(0, 6))
+            self.diff_btn[k] = b
+        self.diff_desc = lbl(inner, "", fg=MUTED, bg=PANEL, font=("Segoe UI", 9), wraplength=620, justify="left")
+        self.diff_desc.grid(row=5, column=1, columnspan=3, sticky="w", padx=10)
         ttk.Checkbutton(inner, text="Senza hardware: fascia e robot simulati", variable=self.sim,
-                        command=self.refresh).grid(row=4, column=1, columnspan=3, sticky="w", padx=10, pady=(8, 0))
+                        command=self.refresh).grid(row=6, column=1, columnspan=3, sticky="w", padx=10, pady=(8, 0))
 
         # 3. Gioca
         act = tk.Frame(outer, bg=BG)
@@ -881,6 +901,12 @@ class App(tk.Tk):
         if key == "race" and self.game.get() == "ollie":
             desc += " All'arrivo premi «Arrivato»."
         self.mode_desc.config(text=desc)
+        overdrive = self.game.get() == "overdrive"
+        for w in (self.diff_lbl, self.diff_box, self.diff_desc):
+            w.grid() if overdrive else w.grid_remove()
+        for k, b in self.diff_btn.items():
+            b.configure(style="On.TButton" if k == self.difficulty.get() else "TButton")
+        self.diff_desc.config(text=DIFFICULTY_HINTS.get(self.difficulty.get(), ""))
         self.adv.refresh()
         self._devices_preview()
         self._regrow()
@@ -1129,6 +1155,7 @@ class App(tk.Tk):
         frac = max(0.05, min(1.0, a.v["speed_overdrive"].get()))
         cfg.control.max_speed = int(cfg.control.min_speed + frac * (cfg.control.hard_speed_cap - cfg.control.min_speed))
         cfg.control.drive_with = "calm" if a.v["drive"].get() == "la calma" else "focus"
+        cfg.control.difficulty = self.difficulty.get()
         cfg.game.progressive = cfg.game.progressive or a.flags["progressive"].get()
         cfg.game.laps = int(a.v["laps"].get() or 5)
         cfg.car.ai_car = ai_spec
@@ -1137,7 +1164,7 @@ class App(tk.Tk):
         cfg.web.host = "0.0.0.0" if phone else "127.0.0.1"
         mode = _mode_key(self.mode.get())
         params = {"modalita": OVERDRIVE_KEY.get(mode, mode), "giri": cfg.game.laps, "accelera": cfg.control.drive_with,
-                  "voce": int(a.flags["voice"].get()), "rapida": int(a.flags["quick"].get())}
+                  "difficolta": cfg.control.difficulty, "voce": int(a.flags["voice"].get()), "rapida": int(a.flags["quick"].get())}
         if a.flags["recal"].get():
             params["calibra"] = 1
         if len(names) == 2:
@@ -1325,10 +1352,15 @@ class App(tk.Tk):
             pass
         self.after(50, self._pump)
 
+    def pick_difficulty(self, key: str) -> None:
+        self.difficulty.set(key)
+        self.refresh()
+        self.save()
+
     def save(self) -> None:
         self.settings = {"game": self.game.get(), "players": self.players.get(),
                          "names": [v.get() for v in self.names], "mode": _mode_key(self.mode.get()),
-                         "sim": self.sim.get(), "advanced": self.adv.settings(), "tutorial": self.tutorial_on}
+                         "difficulty": self.difficulty.get(), "sim": self.sim.get(), "advanced": self.adv.settings(), "tutorial": self.tutorial_on}
         data = load_settings()
         data["home"] = self.settings
         save_settings(data)
@@ -1479,6 +1511,7 @@ SLIDES = [
         "Occhi chiusi → cruise control: mantiene la velocità per un tempo limitato.",
         "Battito sopra il tuo solito per qualche secondo → penalità «slittamento».",
         "Segnale perso o elettrodi staccati → la macchinina rallenta e si ferma da sola.",
+        "Difficoltà Media e Difficile: per partire tieni alta la concentrazione per qualche secondo; se cali, si spegne.",
     ]),
     ("📊", "Overdrive: il cruscotto", "Si apre da solo quando premi ▶ GIOCA.", [
         "Schede: Gara (partenza e giri), Calibrazione, Report, Storico e, col simulatore, Simulatore.",
